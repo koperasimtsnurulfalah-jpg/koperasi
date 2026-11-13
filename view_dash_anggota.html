@@ -1,0 +1,58 @@
+<div id="section-manajemen-anggota" class="db-section hidden section-enter">
+  <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+    <div class="flex-1 relative">
+      <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm z-10 pointer-events-none"></i>
+      <input type="text" id="cari-anggota" placeholder="Cari nama atau email…"
+        aria-label="Cari anggota"
+        class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white" />
+      <span id="cari-anggota-spin"
+        class="hidden absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs z-10 pointer-events-none"><i
+          class="fas fa-spinner fa-spin"></i></span>
+    </div>
+    <div class="flex gap-2">
+      <select id="filter-role" onchange="filterAnggota()" aria-label="Filter role anggota"
+        class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+        <option value="">Semua Role</option>
+        <option value="Admin">Admin</option>
+        <option value="Siswa">Siswa</option>
+        <option value="Guru">Guru</option>
+        <option value="Ortu_Wali">Ortu/Wali</option>
+        <option value="Masyarakat">Masyarakat</option>
+      </select>
+      <select id="filter-status" onchange="filterAnggota()" aria-label="Filter status anggota"
+        class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+        <option value="">Semua Status</option>
+        <option value="Aktif">Aktif</option>
+        <option value="Pending">Pending</option>
+        <option value="Nonaktif">Nonaktif</option>
+      </select>
+      <button onclick="openModalAnggota(null)"
+        class="flex items-center gap-2 px-4 py-2.5 bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold rounded-xl transition flex-shrink-0">
+        <i class="fas fa-plus text-xs"></i><span class="hidden sm:inline">Tambah</span>
+      </button>
+    </div>
+  </div>
+  <div id="anggota-stat-chips" class="flex flex-wrap gap-2 mb-4"></div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-100 bg-gray-50">
+            <th class="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Anggota</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden sm:table-cell">Role</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Kelas/Jabatan</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-anggota">
+          <tr>
+            <td colspan="5" class="px-5 py-10 text-center text-gray-400 text-sm"><i
+                class="fas fa-spinner fa-spin mr-2"></i>Memuat data…</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="info-anggota" class="px-5 py-3 border-t border-gray-50 text-xs text-gray-400"></div>
+  </div>
+</div>

@@ -1,0 +1,142 @@
+<!-- ── Halaman Keranjang Belanja ── -->
+<div id="section-keranjang" class="db-section hidden section-enter">
+  <div id="keranjang-kosong" class="hidden text-center py-16">
+    <i class="fas fa-shopping-cart text-5xl text-gray-200 mb-3 block"></i>
+    <p class="text-gray-500 font-semibold mb-1">Keranjang kosong</p>
+    <p class="text-gray-400 text-sm mb-4">Tambahkan produk dari katalog</p>
+    <button onclick="showView('view-landing');setTimeout(function(){scrollToProduk();},100)"
+      class="px-6 py-2.5 bg-primary-700 text-white text-sm font-semibold rounded-xl hover:bg-primary-800 transition">
+      <i class="fas fa-store mr-2"></i>Lihat Katalog
+    </button>
+  </div>
+  <div id="keranjang-isi" class="hidden">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-gray-800">Keranjang Belanja</h3>
+      <div class="flex items-center gap-2">
+        <button onclick="pilihSemuaItemKeranjang()" id="btn-pilih-semua"
+          class="text-xs text-primary-600 hover:text-primary-700 font-medium transition hidden">
+          Pilih Semua
+        </button>
+        <button onclick="konfirmasiKosongkanKeranjang()"
+          class="text-xs text-red-400 hover:text-red-600 transition flex items-center gap-1">
+          <i class="fas fa-trash"></i>Kosongkan
+        </button>
+      </div>
+    </div>
+    <div id="cart-warning"
+      class="hidden mb-4 flex items-start gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+      <i class="fas fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
+      <span>Beberapa produk tidak tersedia lagi atau stoknya habis. Hapus produk tersebut untuk dapat
+        melanjutkan ke checkout.</span>
+    </div>
+    <div id="list-keranjang" class="space-y-3 mb-5"></div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+      <div class="space-y-2 mb-4 text-sm">
+        <div class="flex justify-between text-gray-500">
+          <span>Subtotal (<span id="cart-jml-txt">0</span> item terpilih)</span>
+          <span class="font-semibold text-gray-700" id="cart-subtotal">Rp 0</span>
+        </div>
+        <div class="flex justify-between text-gray-500">
+          <span>Metode Pembayaran</span>
+          <span class="font-medium text-primary-700">Tunai ke Kasir</span>
+        </div>
+      </div>
+      <div class="border-t border-dashed border-gray-200 pt-3 mb-4 flex justify-between font-bold text-gray-800">
+        <span>Total Bayar</span>
+        <span class="text-primary-700 text-base" id="cart-total-besar">Rp 0</span>
+      </div>
+      <button id="btn-lanjut-checkout" onclick="pilihItemTerpilihCheckout()"
+        class="w-full py-3 bg-primary-700 hover:bg-primary-800 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+        <i class="fas fa-credit-card"></i>Lanjut ke Checkout
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Halaman Checkout ── -->
+<div id="section-checkout" class="db-section hidden section-enter">
+  <div class="max-w-lg mx-auto">
+    <div class="flex items-center gap-3 mb-5">
+      <button onclick="kembaliKeKeranjangDariCheckout()"
+        class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition">
+        <i class="fas fa-arrow-left"></i>
+      </button>
+      <h3 class="font-bold text-gray-800">Konfirmasi Pesanan</h3>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-4">
+      <div class="px-5 py-3 bg-gray-50 border-b border-gray-100 flex justify-between text-sm">
+        <span class="font-semibold text-gray-700">Ringkasan Pesanan</span>
+        <span class="text-gray-400" id="co-jml-item">0 item</span>
+      </div>
+      <div id="co-items" class="divide-y divide-gray-50 max-h-52 overflow-y-auto"></div>
+      <div class="px-5 py-2.5 border-t border-gray-100 flex justify-between text-sm text-gray-500">
+        <span>Subtotal</span>
+        <span class="font-semibold text-gray-700" id="co-subtotal">Rp 0</span>
+      </div>
+      <div class="px-5 py-2.5 border-t border-gray-100 flex justify-between text-sm text-gray-500">
+        <span>Metode Pembayaran</span>
+        <span class="font-medium text-primary-700">Tunai ke Kasir</span>
+      </div>
+      <div id="co-baris-diskon" class="hidden px-5 py-2.5 border-t border-gray-100 flex items-center justify-between text-sm">
+        <span class="text-amber-600"><i class="fas fa-ticket-alt mr-1"></i>Diskon Voucher <span
+            id="co-voucher-kode" class="text-xs"></span></span>
+        <span class="font-semibold text-amber-600" id="co-diskon">−Rp 0</span>
+      </div>
+      <div class="px-5 py-3 border-t border-gray-100 flex justify-between font-bold text-gray-800">
+        <span>Total Bayar</span>
+        <span class="text-primary-700" id="co-total">Rp 0</span>
+      </div>
+      <p id="co-hemat" class="hidden px-5 pb-3 -mt-1 text-right text-xs font-semibold text-amber-600"></p>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-4">
+      <label for="co-voucher" class="block text-xs font-semibold text-gray-600 mb-2">
+        <i class="fas fa-ticket-alt text-amber-500 mr-1"></i>Kode Voucher <span class="text-gray-400 font-normal">(opsional)</span>
+      </label>
+      <div id="co-voucher-input-wrap" class="flex gap-2">
+        <input type="text" id="co-voucher" placeholder="Cth: VC-260522-A1B2C3" autocomplete="off"
+          class="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field uppercase tracking-wider"
+          style="text-transform:uppercase" aria-label="Kode voucher" />
+        <button id="btn-apply-voucher" type="button" onclick="terapkanVoucherCheckout()"
+          class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-1.5 flex-shrink-0">
+          <i class="fas fa-check"></i>Pakai
+        </button>
+      </div>
+      <p id="co-voucher-msg" class="text-xs text-gray-400 mt-2">Punya voucher? Masukkan kodenya untuk dapat diskon.</p>
+      <div id="co-voucher-applied"
+        class="hidden mt-2 flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200">
+        <div class="text-xs min-w-0">
+          <p class="font-bold text-amber-700 truncate" id="co-voucher-applied-kode">—</p>
+          <p class="text-amber-600/80" id="co-voucher-applied-info">—</p>
+        </div>
+        <button type="button" onclick="hapusVoucherCheckout()"
+          class="text-amber-600 hover:text-amber-800 text-xs font-semibold flex-shrink-0" aria-label="Hapus voucher">
+          <i class="fas fa-times mr-0.5"></i>Lepas
+        </button>
+      </div>
+      <div class="mt-3">
+        <div class="flex items-center gap-2 mb-2">
+          <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
+            <i class="fas fa-ticket-alt mr-1 text-gray-400"></i>Voucher Saya
+          </p>
+          <button onclick="showModalPilihVoucherCheckout()" id="btn-pilih-voucher"
+            class="px-3 py-1.5 bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-semibold rounded-lg transition flex items-center gap-1.5">
+            <i class="fas fa-plus-circle text-xs"></i>Pilih voucher
+          </button>
+        </div>
+        <div id="co-voucher-picker" class="hidden">
+          <div class="vp-empty">Memuat daftar voucher…</div>
+        </div>
+        <div id="co-voucher-preview" class="vp-preview empty" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-4">
+      <label for="co-catatan" class="block text-xs font-semibold text-gray-600 mb-2">Catatan (opsional)</label>
+      <textarea id="co-catatan" rows="2" placeholder="Catatan tambahan untuk kasir..."
+        class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+    </div>
+    <button id="btn-checkout" onclick="doCheckout()"
+      class="w-full py-3.5 bg-primary-700 hover:bg-primary-800 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-md">
+      <i class="fas fa-check-circle"></i>Konfirmasi &amp; Selesaikan Pesanan
+    </button>
+  </div>
+</div>

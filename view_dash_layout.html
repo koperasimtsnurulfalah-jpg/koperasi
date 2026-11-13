@@ -1,0 +1,118 @@
+<div id="view-dashboard" class="app-view hidden min-h-screen bg-gray-50">
+    <div id="sidebar-overlay" class="sidebar-overlay fixed inset-0 z-30 bg-black/50 hidden" onclick="closeSidebar()">
+    </div>
+    <aside id="sidebar" aria-label="Sidebar navigasi"
+      class="sidebar fixed top-0 left-0 h-full w-64 bg-primary-800 z-50 flex flex-col -translate-x-full md:translate-x-0">
+      <div class="px-5 py-4 border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0 overflow-hidden" id="logo-sidebar-wrap"><i
+              class="fas fa-mosque text-white text-sm" id="logo-sidebar-icon"></i></div>
+          <div class="min-w-0">
+            <div class="text-white font-bold text-sm truncate">Koperasi NF</div>
+            <div class="text-white/50 text-xs truncate">Nurul Falah</div>
+          </div>
+          <button onclick="closeSidebar()" class="ml-auto text-white/50 hover:text-white md:hidden"><i
+              class="fas fa-times"></i></button>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <div id="sb-avatar-wrap" class="w-9 h-9 rounded-full bg-accent-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
+            <span id="sb-avatar" class="text-white font-bold text-sm">A</span>
+          </div>
+          <div class="min-w-0">
+            <div class="text-white text-sm font-semibold truncate" id="sb-nama">—</div>
+            <div class="text-white/50 text-xs" id="sb-role">—</div>
+          </div>
+        </div>
+      </div>
+      <nav class="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto pb-2" id="sidebar-nav"></nav>
+      <div class="px-3 py-3 pb-safe border-t border-white/10 md:pb-3"
+        style="padding-bottom:max(12px,env(safe-area-inset-bottom))">
+        <button onclick="doLogout()"
+          class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition text-sm">
+          <i class="fas fa-sign-out-alt w-4 text-center"></i><span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+    <div class="md:ml-64 min-h-screen flex flex-col">
+      <header class="bg-white border-b border-gray-100 px-4 py-3 flex items-center gap-3 sticky top-0 z-20 shadow-sm">
+        <button onclick="openSidebar()" aria-label="Buka menu navigasi" class="md:hidden text-gray-600 hover:text-gray-900 p-1"><i
+            class="fas fa-bars text-xl"></i></button>
+        <div class="flex-1 min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-gray-800 truncate" id="db-page-title">Dashboard</h1>
+          <p class="text-xs text-gray-400 hidden sm:block" id="db-page-sub">—</p>
+        </div>
+        <div class="flex items-center gap-1 sm:gap-2">
+          <button onclick="showView('view-landing');setTimeout(function(){scrollToProduk();},100)"
+            class="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 hover:text-primary-700 transition px-3 py-2 rounded-lg hover:bg-primary-50">
+            <i class="fas fa-store"></i> Katalog
+          </button>
+          <button id="btn-cart-header" onclick="loadSection('section-keranjang')" aria-label="Keranjang belanja"
+            class="relative flex items-center gap-1.5 text-xs text-gray-500 hover:text-primary-700 transition px-3 py-2 rounded-lg hover:bg-primary-50">
+            <i class="fas fa-shopping-cart"></i>
+            <span id="cart-badge"
+              class="hidden absolute -top-0.5 -right-0.5 min-w-4 h-4 px-0.5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold leading-none">0</span>
+          </button>
+          <div class="relative">
+            <button onclick="toggleNotifPanel()" id="btn-bell"
+              class="relative flex items-center gap-1.5 text-xs text-gray-500 hover:text-primary-700 transition px-3 py-2 rounded-lg hover:bg-primary-50">
+              <i class="fas fa-bell"></i>
+              <span id="notif-badge"
+                class="hidden absolute -top-0.5 -right-0.5 min-w-4 h-4 px-0.5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold leading-none">0</span>
+            </button>
+            <div id="notif-panel">
+              <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                <span class="font-bold text-gray-800 text-sm">Notifikasi</span>
+                <button onclick="doTandaiSemuaBaca()" class="text-xs text-primary-600 hover:underline">Tandai semua
+                  dibaca</button>
+              </div>
+              <div id="notif-list" class="max-h-72 overflow-y-auto">
+                <div class="px-4 py-8 text-center text-gray-400 text-xs"><i
+                    class="fas fa-spinner fa-spin mr-1"></i>Memuat...</div>
+              </div>
+              <div class="px-4 py-2 border-t border-gray-100 text-center">
+                <button onclick="closeNotifPanel()" class="text-xs text-gray-400 hover:text-gray-600">Tutup</button>
+              </div>
+            </div>
+          </div>
+          <button id="dark-toggle" onclick="toggleDarkMode()" title="Ganti tema" aria-label="Toggle dark mode"
+            class="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-500 transition">
+            <i id="dark-toggle-icon" class="fas fa-moon text-sm"></i>
+          </button>
+          <button onclick="doLogout()" title="Keluar" aria-label="Keluar dari akun"
+            class="md:hidden w-8 h-8 rounded-full flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 hover:text-red-600 transition">
+            <i class="fas fa-sign-out-alt text-sm"></i>
+          </button>
+          <div id="hd-avatar-wrap"
+            class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-bold text-sm cursor-pointer overflow-hidden"
+            onclick="loadSection('section-profil')" title="Profil Saya" aria-label="Buka profil saya">
+            <span id="hd-avatar">A</span>
+          </div>
+        </div>
+      </header>
+      <main class="flex-1 p-4 sm:p-6">
+        <?!= include('view_dash_admin_overview') ?>
+        <?!= include('view_dash_member_overview') ?>
+        <?!= include('view_dash_anggota') ?>
+        <?!= include('view_dash_katalog_admin') ?>
+        <?!= include('view_dash_profil') ?>
+        <?!= include('view_dash_keranjang') ?>
+        <?!= include('view_dash_transaksi') ?>
+        <?!= include('view_dash_cicilan') ?>
+        <?!= include('view_dash_laporan') ?>
+        <?!= include('view_dash_pengumuman') ?>
+        <?!= include('view_dash_pengaturan') ?>
+        <?!= include('view_dash_simpanan') ?>
+        <?!= include('view_dash_poin') ?>
+        <?!= include('view_dash_voucher') ?>
+        <?!= include('view_dash_wishlist') ?>
+        <?!= include('view_dash_analitik') ?>
+        <?!= include('view_dash_roles') ?>
+        <?!= include('view_dash_wa_ekspor') ?>
+      </main>
+      <nav id="bottom-nav" role="navigation" aria-label="Navigasi utama mobile"></nav>
+      <div id="bottom-nav-spacer"></div>
+    </div>
+  </div>
+  <?!= include('view_dash_modals') ?>
