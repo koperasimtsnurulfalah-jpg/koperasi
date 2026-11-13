@@ -1,0 +1,914 @@
+<!-- ── Modal: Lupa Password ── -->
+<div id="modal-lupa-password" role="dialog" aria-modal="true" aria-labelledby="modal-lupa-password-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+    <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between">
+      <div>
+        <h3 class="font-bold" id="modal-lupa-password-title">Lupa Password</h3>
+        <p class="text-white/70 text-xs mt-0.5">Link reset akan dikirim ke email Anda</p>
+      </div>
+      <button onclick="closeModal('modal-lupa-password')" aria-label="Tutup" class="text-white/60 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-6">
+      <div id="lupa-pw-form">
+        <div class="w-14 h-14 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i class="fas fa-envelope text-blue-500 text-2xl"></i>
+        </div>
+        <p class="text-sm text-gray-600 text-center mb-4">Masukkan email terdaftar Anda untuk mendapatkan link reset password (berlaku 1 jam).</p>
+        <label for="lupa-pw-email" class="block text-xs font-semibold text-gray-600 mb-1.5">Email Terdaftar</label>
+        <input type="email" id="lupa-pw-email" placeholder="email@contoh.com"
+          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm input-field"
+          onkeydown="if(event.key==='Enter')doLupaPassword()" />
+        <div id="lupa-pw-pesan" class="hidden mt-3 text-xs text-center rounded-xl p-3"></div>
+        <button id="btn-kirim-reset" onclick="doLupaPassword()"
+          class="w-full mt-4 py-3 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-paper-plane"></i>Kirim Link Reset
+        </button>
+        <p class="text-center text-xs text-gray-400 mt-3">Ingat password?
+          <button onclick="closeModalLupaPassword()" class="text-primary-600 hover:underline font-medium">Kembali ke Login</button>
+        </p>
+      </div>
+      <div id="lupa-pw-sukses" class="hidden text-center">
+        <div class="w-14 h-14 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i class="fas fa-check-circle text-green-500 text-2xl"></i>
+        </div>
+        <h4 class="font-bold text-gray-800 mb-2">Email Terkirim!</h4>
+        <p class="text-sm text-gray-600 mb-4">Link reset password telah dikirim. Periksa inbox (dan folder spam) Anda.</p>
+        <button onclick="closeModalLupaPassword()"
+          class="w-full py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Tambah/Edit Anggota ── -->
+<div id="modal-anggota" role="dialog" aria-modal="true" aria-labelledby="modal-anggota-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this)closeModalAnggota()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
+    <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+      <h3 class="font-bold" id="modal-anggota-title">Tambah Anggota</h3>
+      <button onclick="closeModalAnggota()" aria-label="Tutup" class="text-white/60 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-5 overflow-y-auto flex-1 space-y-3.5">
+      <input type="hidden" id="ma-id" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="ma-nama" class="block text-xs font-semibold text-gray-600 mb-1.5">Nama Lengkap *</label>
+          <input type="text" id="ma-nama" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div>
+          <label for="ma-nohp" class="block text-xs font-semibold text-gray-600 mb-1.5">No. HP</label>
+          <input type="tel" id="ma-nohp" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+      </div>
+      <div>
+        <label for="ma-email" class="block text-xs font-semibold text-gray-600 mb-1.5">Email *</label>
+        <input type="email" id="ma-email" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+      </div>
+      <div>
+        <label for="ma-password" class="block text-xs font-semibold text-gray-600 mb-1.5">Password
+          <span id="ma-pw-hint" class="font-normal text-gray-400">(wajib untuk anggota baru)</span>
+        </label>
+        <div class="relative">
+          <input type="password" id="ma-password" placeholder="Kosongkan jika tidak ingin mengubah"
+            class="w-full px-4 py-2.5 pr-10 border border-gray-200 rounded-xl text-sm input-field" />
+          <button type="button" onclick="togglePw('ma-password','icon-ma-pw')"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pw-toggle z-10">
+            <i id="icon-ma-pw" class="fas fa-eye text-xs"></i>
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="ma-role" class="block text-xs font-semibold text-gray-600 mb-1.5">Role *</label>
+          <select id="ma-role" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+            <option value="Admin">Admin</option>
+            <option value="Siswa">Siswa</option>
+            <option value="Guru">Guru</option>
+            <option value="Ortu_Wali">Ortu/Wali</option>
+            <option value="Masyarakat">Masyarakat</option>
+          </select>
+        </div>
+        <div>
+          <label for="ma-status" class="block text-xs font-semibold text-gray-600 mb-1.5">Status *</label>
+          <select id="ma-status" onchange="document.getElementById('ma-info-aktif').classList.toggle('hidden', this.value !== 'Pending')" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+            <option value="Aktif">Aktif</option>
+            <option value="Pending">Pending</option>
+            <option value="Nonaktif">Nonaktif</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="ma-kelas" class="block text-xs font-semibold text-gray-600 mb-1.5">Kelas / Jabatan</label>
+        <input type="text" id="ma-kelas" placeholder="Kelas 8A / Guru Matematika"
+          class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+      </div>
+      <div id="ma-info-aktif" class="hidden bg-green-50 border border-green-200 rounded-xl p-3 text-xs text-green-700">
+        <i class="fas fa-info-circle mr-1"></i>Anggota berstatus <strong>Pending</strong>. Simpan dengan Status
+        <strong>Aktif</strong> untuk mengaktifkan dan mengirim email selamat datang.
+      </div>
+    </div>
+    <div class="px-5 pb-5 flex gap-3 flex-shrink-0">
+      <button onclick="closeModalAnggota()"
+        class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+      <button id="btn-simpan-anggota" onclick="doSimpanAnggota()"
+        class="flex-1 py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+        <i class="fas fa-save"></i>Simpan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Tambah/Edit Produk Admin ── -->
+<div id="modal-produk-admin" role="dialog" aria-modal="true" aria-labelledby="modal-produk-admin-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this)closeModalProdukAdmin()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[92vh] flex flex-col">
+    <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+      <h3 class="font-bold" id="modal-produk-admin-title">Tambah Produk</h3>
+      <button onclick="closeModal('modal-produk-admin')" aria-label="Tutup" class="text-white/60 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="tab-produk-wrapper" class="flex border-b border-gray-100 bg-gray-50 flex-shrink-0">
+      <button class="prod-tab active" id="tab-produk-form" onclick="switchTabProduk('form')">
+        <i class="fas fa-box mr-1.5 text-xs"></i>Detail Produk
+      </button>
+      <button class="prod-tab" id="tab-produk-stok" onclick="switchTabProduk('stok')">
+        <i class="fas fa-history mr-1.5 text-xs"></i>Riwayat Stok
+      </button>
+    </div>
+    <div id="tab-content-form" class="flex-1 overflow-y-auto">
+      <div class="p-5 space-y-3.5">
+        <input type="hidden" id="mpa-id" />
+        <div>
+          <label for="mpa-nama" class="block text-xs font-semibold text-gray-600 mb-1.5">Nama Produk *</label>
+          <input type="text" id="mpa-nama" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="mpa-kategori" class="block text-xs font-semibold text-gray-600 mb-1.5">Kategori *</label>
+            <select id="mpa-kategori" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white"></select>
+          </div>
+          <div>
+            <label for="mpa-status" class="block text-xs font-semibold text-gray-600 mb-1.5">Status</label>
+            <select id="mpa-status" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+              <option value="Aktif">Aktif</option>
+              <option value="Nonaktif">Nonaktif</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="mpa-deskripsi" class="block text-xs font-semibold text-gray-600 mb-1.5">Deskripsi</label>
+          <textarea id="mpa-deskripsi" rows="2" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="mpa-harga" class="block text-xs font-semibold text-gray-600 mb-1.5">Harga Tunai (Rp) *</label>
+            <input type="number" id="mpa-harga" min="0" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+          <div>
+            <label for="mpa-stok" class="block text-xs font-semibold text-gray-600 mb-1.5">Stok</label>
+            <input type="number" id="mpa-stok" min="0" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Tersedia Cicilan</label>
+          <div class="flex gap-4">
+            <label class="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+              <input type="radio" name="mpa-cicilan" id="mpa-cicilan-tidak" value="Tidak" checked
+                onchange="toggleCicilanCheck()" class="accent-primary-700" /> Tidak
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+              <input type="radio" name="mpa-cicilan" id="mpa-cicilan-ya" value="Ya"
+                onchange="toggleCicilanCheck()" class="accent-primary-700" /> Ya
+            </label>
+          </div>
+        </div>
+        <div id="cicilan-fields" class="hidden bg-gray-50 rounded-xl p-3 space-y-2 border border-gray-200">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-gray-700">
+              <i class="fas fa-calendar-check text-primary-500 mr-1"></i>Opsi Tenor Cicilan
+            </label>
+            <button type="button" onclick="tambahBarisTenor()"
+              class="flex items-center gap-1 px-2.5 py-1 bg-primary-700 text-white text-xs font-bold rounded-lg hover:bg-primary-800 transition">
+              <i class="fas fa-plus text-xs"></i> Tambah
+            </button>
+          </div>
+          <div class="grid grid-cols-3 text-xs font-semibold text-gray-400 px-2">
+            <span>Tenor (bln)</span><span>Cicilan/bln (Rp)</span><span></span>
+          </div>
+          <div id="tenor-rows-list" class="space-y-1.5"></div>
+          <p class="text-xs text-gray-400 pt-1"><i class="fas fa-info-circle mr-1"></i>Urutkan dari tenor terpendek.</p>
+        </div>
+        <div>
+          <label for="mpa-gambar" class="block text-xs font-semibold text-gray-600 mb-1.5">Foto Produk <span class="font-normal text-gray-400">(opsional, maks 5MB)</span></label>
+          <input type="hidden" id="mpa-gambar" value="" />
+          <div id="mpa-upload-area"
+            class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-primary-400 hover:bg-primary-50/30 transition"
+            onclick="document.getElementById('mpa-file-input').click()">
+            <div id="mpa-upload-placeholder">
+              <i class="fas fa-cloud-upload-alt text-2xl text-gray-300 mb-2"></i>
+              <p class="text-xs text-gray-500 font-semibold">Klik untuk upload foto</p>
+              <p class="text-xs text-gray-400 mt-0.5">JPG, PNG, WebP — maks 5MB</p>
+            </div>
+            <div id="mpa-img-preview" class="hidden">
+              <img id="mpa-img-el" src="" alt="Preview" class="h-28 w-full object-cover rounded-lg" />
+              <p id="mpa-img-name" class="text-xs text-gray-500 mt-1.5 truncate"></p>
+            </div>
+          </div>
+          <input type="file" id="mpa-file-input" accept="image/jpeg,image/png,image/webp" class="hidden"
+            onchange="handleProdukFileSelect(this)" />
+          <div id="mpa-upload-progress" class="hidden mt-2">
+            <div class="flex items-center gap-2">
+              <div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                <div id="mpa-upload-bar" class="h-full bg-primary-600 rounded-full transition-all" style="width:0%"></div>
+              </div>
+              <span id="mpa-upload-status" class="text-xs text-gray-500">Mengupload...</span>
+            </div>
+          </div>
+          <button type="button" id="mpa-remove-img"
+            class="hidden mt-2 text-xs text-red-500 hover:text-red-700 font-semibold" onclick="removeProdukImage()">
+            <i class="fas fa-trash-alt mr-1"></i>Hapus Foto
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="tab-content-stok" class="flex-1 overflow-y-auto hidden">
+      <div class="p-5">
+        <p class="text-xs text-gray-500 mb-3">10 perubahan stok terakhir untuk produk ini.</p>
+        <div id="riwayat-stok-list" class="space-y-2">
+          <div class="text-center py-8 text-gray-400 text-xs"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat riwayat stok...</div>
+        </div>
+      </div>
+    </div>
+    <div id="tab-form-actions" class="px-5 pb-5 flex gap-3 flex-shrink-0">
+      <button onclick="closeModal('modal-produk-admin')"
+        class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+      <button id="btn-simpan-produk-admin" onclick="doSimpanProdukAdmin()"
+        class="flex-1 py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+        <i class="fas fa-save"></i>Simpan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Tambah/Edit Pengumuman ── -->
+<div id="modal-pengumuman" role="dialog" aria-modal="true" aria-labelledby="modal-pengumuman-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this)closeModalPengumuman()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+    <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+      <h3 class="font-bold" id="modal-pengumuman-title">Tambah Pengumuman</h3>
+      <button onclick="closeModalPengumuman()" aria-label="Tutup" class="text-white/60 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-5 space-y-3.5 overflow-y-auto flex-1">
+      <input type="hidden" id="pgm-id" />
+      <div>
+        <label for="pgm-judul" class="block text-xs font-semibold text-gray-600 mb-1.5">Judul *</label>
+        <input type="text" id="pgm-judul" placeholder="Judul pengumuman yang jelas"
+          class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+      </div>
+      <div>
+        <label for="pgm-konten" class="block text-xs font-semibold text-gray-600 mb-1.5">Isi Pengumuman *</label>
+        <textarea id="pgm-konten" rows="4" placeholder="Tulis isi pengumuman lengkap di sini..."
+          class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="pgm-prioritas" class="block text-xs font-semibold text-gray-600 mb-1.5">Prioritas</label>
+          <select id="pgm-prioritas" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+            <option value="BIASA">Biasa</option>
+            <option value="PENTING">Penting</option>
+            <option value="MENDESAK">Mendesak</option>
+          </select>
+        </div>
+        <div>
+          <label for="pgm-audiens" class="block text-xs font-semibold text-gray-600 mb-1.5">Audiens</label>
+          <select id="pgm-audiens" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+            <option value="SEMUA">Semua (termasuk publik)</option>
+            <option value="ANGGOTA_SAJA">Anggota login saja</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="pgm-kadaluarsa" class="block text-xs font-semibold text-gray-600 mb-1.5">Tgl Kadaluarsa <span class="text-gray-400 font-normal">(opsional)</span></label>
+          <input type="date" id="pgm-kadaluarsa" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div>
+          <label for="pgm-aktif" class="block text-xs font-semibold text-gray-600 mb-1.5">Status Tampil</label>
+          <select id="pgm-aktif" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+            <option value="Ya">Tampilkan</option>
+            <option value="Tidak">Sembunyikan</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="px-5 pb-5 flex gap-3 flex-shrink-0">
+      <button onclick="closeModalPengumuman()"
+        class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+      <button id="btn-simpan-pgm" onclick="doSimpanPengumuman()"
+        class="flex-1 py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+        <i class="fas fa-save"></i>Simpan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Detail Transaksi ── -->
+<div id="modal-detail-trx" role="dialog" aria-modal="true" aria-labelledby="dt-id-judul" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this){this.classList.add('hidden');this.classList.remove('flex');}">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[88vh] flex flex-col">
+    <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+      <div>
+        <h3 class="font-bold" id="dt-id-judul">Detail Transaksi</h3>
+        <p class="text-white/60 text-xs mt-0.5" id="dt-tgl">—</p>
+      </div>
+      <button onclick="closeModal('modal-detail-trx')" aria-label="Tutup" class="text-white/60 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-5 overflow-y-auto flex-1">
+      <div id="modal-detail-trx-content">
+        <div class="bg-gray-50 rounded-xl p-4 mb-4 space-y-1.5 text-sm">
+          <div class="flex justify-between"><span class="text-gray-500">Anggota</span><span class="font-medium" id="dt-anggota">—</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">Status</span><span id="dt-status-badge">—</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">Metode</span><span class="font-medium">Tunai ke Kasir</span></div>
+        </div>
+        <h4 class="font-bold text-gray-700 text-xs mb-2 uppercase tracking-wider">Produk Dibeli</h4>
+        <div id="dt-list" class="space-y-2 mb-4"></div>
+        <div class="border-t border-dashed border-gray-200 pt-3">
+          <div class="flex justify-between font-bold text-gray-800">
+            <span>Total</span><span class="text-primary-700" id="dt-total">Rp 0</span>
+          </div>
+        </div>
+        <div id="dt-catatan-wrap" class="hidden mt-3 bg-amber-50 rounded-xl p-3 text-xs text-amber-700">
+          <span class="font-semibold">Catatan: </span><span id="dt-catatan"></span>
+        </div>
+        <div id="dt-admin-actions" class="hidden mt-4">
+          <label class="block text-xs font-semibold text-gray-600 mb-2">Ubah Status</label>
+          <div class="flex gap-2">
+            <button onclick="doUpdateStatusTrx('Selesai')"
+              class="flex-1 py-2 bg-green-500 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition">Selesai</button>
+            <button onclick="doUpdateStatusTrx('Pending')"
+              class="flex-1 py-2 bg-amber-400 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition">Pending</button>
+            <button onclick="doUpdateStatusTrx('Dibatalkan')"
+              class="flex-1 py-2 bg-red-400 hover:bg-red-500 text-white text-xs font-bold rounded-lg transition">Batalkan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Jadwal Angsuran ── -->
+<div id="modal-angsuran" role="dialog" aria-modal="true" aria-labelledby="modal-angsuran-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this)closeModalAngsuran()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden max-h-[90vh] flex flex-col">
+    <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+      <div>
+        <h3 class="font-bold" id="modal-angsuran-title">Jadwal Angsuran</h3>
+        <p class="text-white/60 text-xs mt-0.5" id="ang-cicilan-id">—</p>
+      </div>
+      <button onclick="closeModalAngsuran()" aria-label="Tutup" class="text-white/60 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="px-5 py-3 bg-gray-50 border-b border-gray-100 flex-shrink-0">
+      <p class="text-xs font-semibold text-gray-700" id="ang-nama-produk">—</p>
+      <div class="flex gap-4 mt-1 text-xs text-gray-500">
+        <span>Cicilan: <strong class="text-gray-700" id="ang-per-bulan">—</strong>/bln</span>
+        <span>Tenor: <strong class="text-gray-700" id="ang-tenor">—</strong> bln</span>
+      </div>
+    </div>
+    <div class="p-4 overflow-y-auto flex-1">
+      <div id="list-angsuran" class="space-y-2"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Review Approval Cicilan ── -->
+<div id="modal-approval" role="dialog" aria-modal="true" aria-labelledby="modal-approval-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+  onclick="if(event.target===this)closeModalApproval()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm flex flex-col overflow-hidden" style="max-height:92dvh">
+    <div class="bg-gradient-to-br from-primary-700 to-primary-900 px-5 pt-5 pb-4 flex-shrink-0">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
+            <i class="fas fa-clipboard-check text-white text-base"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-extrabold text-white text-sm leading-tight" id="modal-approval-title">Review Pengajuan Cicilan</h3>
+            <p class="text-white/60 text-xs mt-0.5" id="apr-sub">Tinjau dan proses persetujuan</p>
+          </div>
+        </div>
+        <button onclick="closeModalApproval()" aria-label="Tutup"
+          class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center flex-shrink-0 transition">
+          <i class="fas fa-times text-xs"></i>
+        </button>
+      </div>
+    </div>
+    <div class="px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-accent-50 flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-box text-accent-600 text-sm"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="font-bold text-gray-800 text-sm leading-tight" id="apr-produk">—</p>
+          <p class="text-xs text-gray-500 mt-0.5">oleh <span class="font-semibold text-gray-700" id="apr-anggota">—</span></p>
+          <p class="text-[10px] font-mono text-gray-400 mt-1" id="apr-id">—</p>
+        </div>
+        <span class="flex-shrink-0 text-[10px] font-bold px-2 py-1 rounded-full bg-amber-100 text-amber-700 border border-amber-200">Pending</span>
+      </div>
+    </div>
+    <div class="px-5 py-3 grid grid-cols-3 gap-2.5 border-b border-gray-100 flex-shrink-0">
+      <div class="bg-primary-50 rounded-xl p-2.5 text-center border border-primary-100">
+        <p class="text-[9px] font-bold text-primary-400 uppercase tracking-wider mb-1">Per Bulan</p>
+        <p class="text-xs font-extrabold text-primary-700 leading-tight" id="apr-perbulan">—</p>
+      </div>
+      <div class="bg-gray-50 rounded-xl p-2.5 text-center border border-gray-100">
+        <p class="text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-1">Tenor</p>
+        <p class="text-xs font-extrabold text-gray-700 leading-tight" id="apr-tenor">—</p>
+      </div>
+      <div class="bg-emerald-50 rounded-xl p-2.5 text-center border border-emerald-100">
+        <p class="text-[9px] font-bold text-emerald-400 uppercase tracking-wider mb-1">Total</p>
+        <p class="text-xs font-extrabold text-emerald-700 leading-tight" id="apr-total">—</p>
+      </div>
+    </div>
+    <div class="px-5 py-3 border-b border-gray-100 flex-shrink-0" id="apr-catatan-pengaju-wrap">
+      <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">
+        <i class="fas fa-comment-alt text-gray-300 mr-1"></i>Catatan dari Pengaju
+      </p>
+      <p class="text-xs text-gray-600 leading-relaxed bg-gray-50 rounded-xl px-3 py-2.5 border border-gray-100 italic" id="apr-catatan-pengaju">—</p>
+    </div>
+    <div class="px-5 py-4 flex-shrink-0">
+      <label for="apr-catatan" class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">
+        <i class="fas fa-pen text-primary-300 mr-1"></i>Catatan Admin
+        <span class="font-normal text-gray-400 normal-case">(opsional)</span>
+      </label>
+      <textarea id="apr-catatan" rows="2" placeholder="Tuliskan catatan atau alasan keputusan..."
+        class="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+    </div>
+    <div class="px-5 pb-5 flex gap-2 flex-shrink-0">
+      <button onclick="closeModalApproval()"
+        class="flex-shrink-0 w-10 h-10 border border-gray-200 text-gray-500 rounded-xl hover:bg-gray-50 transition flex items-center justify-center"
+        title="Batal" aria-label="Batal">
+        <i class="fas fa-arrow-left text-xs"></i>
+      </button>
+      <button id="btn-tolak" onclick="doApproval(false)"
+        class="flex-1 py-2.5 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+        <i class="fas fa-times-circle text-xs"></i>Tolak
+      </button>
+      <button id="btn-setuju" onclick="doApproval(true)"
+        class="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+        <i class="fas fa-check-circle text-xs"></i>Setujui
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Ajukan Cicilan ── -->
+<div id="modal-ajukan-cicilan" role="dialog" aria-modal="true" aria-labelledby="modal-ajukan-cicilan-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this)closeModalAjukanCicilan()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+    <div class="bg-accent-500 px-6 py-4 text-white flex items-center justify-between">
+      <h3 class="font-bold" id="modal-ajukan-cicilan-title">Ajukan Cicilan</h3>
+      <button onclick="closeModalAjukanCicilan()" aria-label="Tutup" class="text-white/60 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-5">
+      <div class="bg-gray-50 rounded-xl p-4 mb-4">
+        <p class="font-bold text-gray-800 text-sm" id="cic-modal-nama">—</p>
+        <div class="grid grid-cols-2 gap-2 mt-2 text-xs">
+          <div class="bg-white rounded-lg p-2 border border-gray-100">
+            <p class="text-gray-400">Cicilan/Bulan</p>
+            <p class="font-bold text-primary-700 mt-0.5" id="cic-modal-perbulan">—</p>
+          </div>
+          <div class="bg-white rounded-lg p-2 border border-gray-100">
+            <p class="text-gray-400">Tenor</p>
+            <p class="font-bold text-accent-600 mt-0.5" id="cic-modal-tenor">—</p>
+          </div>
+        </div>
+        <div class="border-t border-gray-200 mt-2 pt-2 flex justify-between text-xs">
+          <span class="text-gray-500">Total Bayar</span>
+          <span class="font-bold text-gray-800" id="cic-modal-total">—</span>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label for="cic-modal-catatan" class="block text-xs font-semibold text-gray-600 mb-1.5">Catatan <span class="text-gray-400 font-normal">(opsional)</span></label>
+        <textarea id="cic-modal-catatan" rows="2" placeholder="Catatan untuk admin..."
+          class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+      </div>
+      <div class="bg-blue-50 rounded-xl p-3 mb-3 text-xs text-blue-700">
+        <i class="fas fa-info-circle mr-1"></i>Pengajuan diproses admin dalam 1–2 hari kerja.
+      </div>
+      <div class="flex gap-3">
+        <button onclick="closeModalAjukanCicilan()"
+          class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+        <button id="btn-ajukan-cic" onclick="doAjukanCicilan()"
+          class="flex-1 py-2.5 bg-accent-500 hover:bg-accent-600 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-paper-plane"></i>Kirim
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Batalkan Cicilan ── -->
+<div id="modal-batalkan-cicilan" role="dialog" aria-modal="true" aria-labelledby="modal-batalkan-cicilan-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this)closeModalBatalkanCicilan()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+    <div class="px-6 py-5 border-b border-gray-100 flex items-start justify-between">
+      <div>
+        <h3 class="font-bold text-gray-800" id="modal-batalkan-cicilan-title">Batalkan Cicilan</h3>
+        <p class="text-gray-400 text-xs mt-1" id="batal-cic-id">—</p>
+      </div>
+      <button onclick="closeModalBatalkanCicilan()" aria-label="Tutup" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-5">
+      <div class="bg-red-50 rounded-xl p-3 mb-4 text-sm text-red-700">
+        <i class="fas fa-exclamation-triangle mr-2"></i>Tindakan ini tidak dapat dibatalkan.
+      </div>
+      <div class="mb-4">
+        <label for="batal-cic-alasan" class="block text-xs font-semibold text-gray-600 mb-1.5">Alasan Pembatalan</label>
+        <textarea id="batal-cic-alasan" rows="2" placeholder="Tuliskan alasan pembatalan..."
+          class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="closeModalBatalkanCicilan()"
+          class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+        <button onclick="doBatalkanCicilan()"
+          class="flex-1 py-2.5 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl text-sm transition">Konfirmasi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Detail Produk (Katalog) ── -->
+<div id="modal-produk" role="dialog" aria-modal="true" aria-labelledby="modal-nama" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4"
+  onclick="if(event.target===this)closeModalProduk()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden max-h-[90vh] flex flex-col">
+    <div class="h-48 overflow-hidden relative flex-shrink-0">
+      <div class="img-placeholder" id="modal-img-wrap"><i class="fas fa-box text-4xl text-primary-300"></i></div>
+      <button onclick="closeModalProduk()"
+        class="absolute top-3 right-3 w-7 h-7 bg-black/30 hover:bg-black/50 rounded-full text-white text-xs flex items-center justify-center transition"
+        aria-label="Tutup"><i class="fas fa-times"></i></button>
+      <div id="modal-badge-cicilan"
+        class="hidden absolute top-3 left-3 badge-cicilan text-white text-xs font-bold px-2.5 py-1 rounded-full">
+        Tersedia Cicilan</div>
+      <button id="btn-wishlist-modal" onclick="event.stopPropagation();toggleWishlistUI(APP.selectedProdukId,this)"
+        class="wishlist-btn hidden absolute bottom-3 right-3 w-9 h-9 shadow-lg" aria-label="Simpan ke wishlist">
+        <i class="fas fa-heart"></i>
+      </button>
+    </div>
+    <div class="p-5 overflow-y-auto flex-1">
+      <div class="text-xs text-primary-600 font-semibold mb-1" id="modal-kategori">—</div>
+      <h3 class="font-extrabold text-gray-800 text-base leading-snug mb-1" id="modal-nama">—</h3>
+      <p class="text-gray-500 text-xs mb-3" id="modal-deskripsi">—</p>
+      <div class="bg-gray-50 rounded-xl p-3 mb-4">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs text-gray-500">Harga Tunai</span>
+          <span class="font-extrabold text-primary-700" id="modal-harga">—</span>
+        </div>
+        <div id="modal-cicilan-info" class="hidden">
+          <div class="border-t border-gray-200 mt-2 pt-2">
+            <p class="text-xs text-gray-500 mb-1.5">Pilih Tenor Cicilan</p>
+            <div id="tenor-selector" class="flex flex-wrap gap-1.5"></div>
+            <div id="tenor-summary" class="hidden mt-2 bg-white rounded-lg p-2 text-xs">
+              <div class="flex justify-between"><span class="text-gray-500">Cicilan/bulan</span><span class="font-bold text-accent-600" id="tenor-summary-perbulan">—</span></div>
+              <div class="flex justify-between mt-0.5"><span class="text-gray-500">Total cicilan</span><span class="font-semibold text-gray-700" id="tenor-summary-total">—</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between mt-1.5">
+          <span class="text-xs text-gray-500">Stok</span>
+          <span class="font-semibold text-sm" id="modal-stok">—</span>
+        </div>
+        <div class="flex items-center justify-between mt-1.5">
+          <span class="text-xs text-gray-500">Diminati</span>
+          <span class="flex items-center gap-1 text-xs" id="modal-wishlist-count"></span>
+        </div>
+      </div>
+      <div id="modal-actions" class="space-y-2">
+        <button id="btn-tambah-keranjang" onclick="tambahKeKeranjang()"
+          class="w-full py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-cart-plus"></i>Tambah ke Keranjang
+        </button>
+        <button id="btn-ajukan-cicilan-modal" onclick="openAjukanCicilan()"
+          class="w-full py-2.5 bg-accent-500 hover:bg-accent-600 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-calendar-check"></i>Ajukan Cicilan
+        </button>
+        <p class="text-center text-xs text-gray-400 mt-2" id="modal-action-hint">Login sebagai anggota untuk bertransaksi</p>
+      </div>
+      <div id="modal-rekomendasi-wrap" class="hidden mt-4 pt-4 border-t border-gray-100">
+        <div id="modal-rekomendasi-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Sukses Saldo Sukarela Bertambah ── -->
+<div id="modal-saldo-bertambah" role="dialog" aria-modal="true" aria-labelledby="msb-title"
+  class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+  onclick="if(event.target===this)tutupModalSaldoBertambah()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xs flex flex-col overflow-hidden">
+    <div class="bg-gradient-to-br from-emerald-500 to-teal-600 px-5 pt-6 pb-5 text-white text-center flex-shrink-0">
+      <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-3">
+        <i class="fas fa-piggy-bank text-white text-2xl"></i>
+      </div>
+      <h3 class="font-extrabold text-base" id="msb-title">Saldo Bertambah!</h3>
+      <p class="text-white/80 text-xs mt-1">Poin berhasil ditukar ke simpanan sukarela</p>
+    </div>
+    <div class="px-5 py-5 text-center border-b border-gray-100">
+      <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Jumlah Ditambahkan</p>
+      <p class="text-3xl font-extrabold text-emerald-600" id="msb-jumlah">—</p>
+    </div>
+    <div class="px-5 py-3 text-center border-b border-gray-100">
+      <p class="text-xs text-gray-500">Poin dipotong: <strong class="text-amber-600" id="msb-poin">—</strong></p>
+    </div>
+    <div class="px-5 py-4">
+      <button onclick="tutupModalSaldoBertambah()"
+        class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold rounded-xl transition flex items-center justify-center gap-2">
+        <i class="fas fa-check text-xs"></i> Selesai
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Konfirmasi Tukar Poin ── -->
+<div id="modal-tukar-poin" role="dialog" aria-modal="true" aria-labelledby="mtp-title"
+  class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+  onclick="if(event.target===this)tutupModalTukarPoin()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm flex flex-col overflow-hidden">
+    <div class="px-5 pt-5 pb-4 border-b border-gray-100 flex items-center justify-between gap-3 flex-shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-exchange-alt text-amber-500 text-sm"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-gray-800 text-sm" id="mtp-title">Konfirmasi Penukaran</h3>
+          <p class="text-xs text-gray-400 mt-0.5">Tinjau detail sebelum menukar</p>
+        </div>
+      </div>
+      <button onclick="tutupModalTukarPoin()" aria-label="Tutup"
+        class="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center transition flex-shrink-0">
+        <i class="fas fa-times text-xs"></i>
+      </button>
+    </div>
+    <div class="px-5 py-5 bg-gradient-to-br from-amber-50 to-orange-50 border-b border-amber-100">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex-1 bg-white rounded-xl p-3.5 text-center shadow-sm border border-amber-100">
+          <p class="text-[10px] font-bold text-amber-500 uppercase tracking-wider mb-1">Poin Ditukar</p>
+          <p class="text-2xl font-extrabold text-amber-700" id="mtp-poin">—</p>
+          <p class="text-[10px] text-amber-400 mt-0.5">poin</p>
+        </div>
+        <div class="flex flex-col items-center gap-1 flex-shrink-0">
+          <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center">
+            <i class="fas fa-arrow-right text-amber-600 text-xs"></i>
+          </div>
+        </div>
+        <div class="flex-1 bg-white rounded-xl p-3.5 text-center shadow-sm border border-emerald-100">
+          <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mb-1">Voucher Diskon</p>
+          <p class="text-xl font-extrabold text-emerald-700" id="mtp-nilai">—</p>
+        </div>
+      </div>
+    </div>
+    <div id="mtp-item-wrap" class="hidden px-5 pt-3 pb-0">
+      <div class="bg-gray-50 rounded-xl p-3 border border-gray-100 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-gray-700" id="mtp-item-nama">—</p>
+          <p class="text-[10px] text-gray-400 mt-0.5" id="mtp-item-masa">—</p>
+        </div>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border flex-shrink-0" id="mtp-item-jenis-badge">—</span>
+      </div>
+    </div>
+    <div class="px-5 py-4 grid grid-cols-2 gap-3 border-b border-gray-100">
+      <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Saldo Saat Ini</p>
+        <p class="text-sm font-extrabold text-gray-700" id="mtp-saldo-kini">—</p>
+      </div>
+      <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Sisa Setelah Tukar</p>
+        <p class="text-sm font-extrabold text-gray-700" id="mtp-saldo-sisa">—</p>
+      </div>
+    </div>
+    <div class="px-5 py-4 space-y-3">
+      <div id="mtp-manfaat-wrap" class="hidden flex items-start gap-2.5 bg-primary-50 rounded-xl p-3 border border-primary-100">
+        <i class="fas fa-tag text-primary-500 text-xs mt-0.5 flex-shrink-0"></i>
+        <p class="text-xs text-primary-700 font-medium" id="mtp-manfaat"></p>
+      </div>
+      <div class="flex items-start gap-2.5 bg-amber-50 rounded-xl p-3 border border-amber-100">
+        <i class="fas fa-exclamation-triangle text-amber-500 text-xs mt-0.5 flex-shrink-0"></i>
+        <p class="text-xs text-amber-700">Penukaran <strong>tidak dapat dibatalkan</strong> setelah dikonfirmasi.</p>
+      </div>
+    </div>
+    <div class="px-5 pb-5 flex gap-3 flex-shrink-0">
+      <button onclick="tutupModalTukarPoin()"
+        class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+      <button id="mtp-btn-konfirmasi" onclick="_eksekusiTukarPoin()"
+        class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold rounded-xl transition flex items-center justify-center gap-2">
+        <i class="fas fa-exchange-alt text-xs"></i> Tukar Sekarang
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Voucher Diterbitkan ── -->
+<div id="modal-voucher-terbit" role="dialog" aria-modal="true" aria-labelledby="mvt-title"
+  class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+  onclick="if(event.target===this)tutupModalVoucherTerbit()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm flex flex-col overflow-hidden">
+    <div class="bg-gradient-to-br from-emerald-500 to-teal-600 px-5 pt-6 pb-5 text-white text-center flex-shrink-0">
+      <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-3">
+        <i class="fas fa-ticket-alt text-white text-2xl"></i>
+      </div>
+      <h3 class="font-extrabold text-base" id="mvt-title">Voucher Berhasil!</h3>
+      <p class="text-white/80 text-xs mt-1">Voucher diskon Anda sudah aktif</p>
+    </div>
+    <div class="px-5 py-5 border-b border-gray-100">
+      <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-center mb-3">Kode Voucher Anda</p>
+      <div class="relative bg-gray-50 border-2 border-dashed border-emerald-300 rounded-2xl px-4 py-4 flex items-center justify-between gap-3">
+        <code class="font-mono text-xl font-extrabold text-gray-800 tracking-widest flex-1 text-center" id="mvt-kode">—</code>
+        <button onclick="_salinKodeMVT()" title="Salin kode"
+          class="w-9 h-9 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center flex-shrink-0 transition" aria-label="Salin kode voucher">
+          <i class="far fa-copy text-sm"></i>
+        </button>
+      </div>
+    </div>
+    <div class="px-5 py-4 grid grid-cols-3 gap-2.5 border-b border-gray-100">
+      <div class="bg-emerald-50 rounded-xl p-2.5 text-center border border-emerald-100">
+        <p class="text-[9px] font-bold text-emerald-500 uppercase tracking-wider mb-1">Nilai</p>
+        <p class="text-xs font-extrabold text-emerald-700" id="mvt-nilai">—</p>
+      </div>
+      <div class="bg-gray-50 rounded-xl p-2.5 text-center border border-gray-100">
+        <p class="text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-1">Berlaku s/d</p>
+        <p class="text-xs font-extrabold text-gray-700" id="mvt-expired">—</p>
+      </div>
+      <div class="bg-amber-50 rounded-xl p-2.5 text-center border border-amber-100">
+        <p class="text-[9px] font-bold text-amber-500 uppercase tracking-wider mb-1">Poin</p>
+        <p class="text-xs font-extrabold text-amber-700" id="mvt-poin">—</p>
+      </div>
+    </div>
+    <div class="px-5 py-4 space-y-3">
+      <div class="flex items-center gap-2">
+        <span class="text-[10px] font-bold px-2.5 py-1 rounded-full border" id="mvt-tipe-badge">—</span>
+      </div>
+      <div class="flex items-start gap-2.5 bg-amber-50 rounded-xl p-3 border border-amber-100">
+        <i class="fas fa-lightbulb text-amber-500 text-xs mt-0.5 flex-shrink-0"></i>
+        <p class="text-xs text-amber-700" id="mvt-tips">—</p>
+      </div>
+      <div id="mvt-sk-wrap" class="hidden bg-gray-50 rounded-xl p-3 border border-gray-100">
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Syarat &amp; Ketentuan</p>
+        <p class="text-xs text-gray-600 leading-relaxed" id="mvt-sk"></p>
+      </div>
+    </div>
+    <div class="px-5 pb-5 flex gap-3 flex-shrink-0">
+      <button onclick="_salinKodeMVT()"
+        class="flex-1 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 border border-emerald-200">
+        <i class="far fa-copy text-xs"></i> Salin Kode
+      </button>
+      <button onclick="tutupModalVoucherTerbit()"
+        class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2">
+        <i class="fas fa-check text-xs"></i> Selesai
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Konfirmasi Bayar Angsuran ── -->
+<div id="modal-konfirmasi-bayar" role="dialog" aria-modal="true" aria-labelledby="mkb-title"
+  class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+  onclick="if(event.target===this)_tutupModalKonfirmasiBayar()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm flex flex-col overflow-hidden" style="max-height:90dvh">
+    <div id="mkb-header" class="px-5 pt-5 pb-4 border-b border-gray-100 flex items-start justify-between gap-3 flex-shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="mkb-header-icon" class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-emerald-50">
+          <i class="fas fa-check-circle text-emerald-600 text-sm"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-gray-800 text-sm" id="mkb-title">Konfirmasi Pembayaran</h3>
+          <p class="text-xs text-gray-400 mt-0.5" id="mkb-subtitle">Tinjau detail sebelum mengkonfirmasi</p>
+        </div>
+      </div>
+      <button onclick="_tutupModalKonfirmasiBayar()" aria-label="Tutup"
+        class="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center flex-shrink-0 transition">
+        <i class="fas fa-times text-xs"></i>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto min-h-0">
+      <div id="mkb-detail-wrap" class="px-5 py-4 border-b border-gray-50">
+        <div class="grid grid-cols-2 gap-2.5" id="mkb-detail-grid"></div>
+      </div>
+      <div id="mkb-banner" class="hidden mx-5 mt-3">
+        <div class="flex items-start gap-2.5 bg-amber-50 rounded-xl p-3 border border-amber-100">
+          <i class="fas fa-exclamation-triangle text-amber-500 text-xs mt-0.5 flex-shrink-0"></i>
+          <p class="text-xs text-amber-700" id="mkb-banner-text"></p>
+        </div>
+      </div>
+      <div id="mkb-voucher-wrap" class="hidden px-5 pt-4 pb-2">
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">
+          <i class="fas fa-ticket-alt text-purple-400 mr-1"></i>Voucher Diskon (opsional)
+        </p>
+        <div id="mkb-voucher-picker" class="vp-list" role="radiogroup" aria-label="Daftar voucher diskon angsuran"></div>
+        <div id="mkb-voucher-preview" class="vp-preview empty mt-2" role="status" aria-live="polite"></div>
+      </div>
+      <div id="mkb-alasan-wrap" class="hidden px-5 pt-3 pb-2">
+        <label for="mkb-alasan-input" class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">
+          <i class="fas fa-comment-alt text-red-400 mr-1"></i>Alasan Penolakan <span class="text-red-500">*</span>
+        </label>
+        <textarea id="mkb-alasan-input" rows="3" placeholder="Tuliskan alasan penolakan (min. 10 karakter)…"
+          class="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm resize-none input-field focus:border-red-400"></textarea>
+        <p class="text-[11px] text-red-400 mt-1 hidden" id="mkb-alasan-error">
+          <i class="fas fa-exclamation-circle mr-1"></i>Alasan minimal 10 karakter.
+        </p>
+      </div>
+      <div id="mkb-body-extra" class="hidden px-5 py-3"></div>
+    </div>
+    <div class="px-5 py-4 border-t border-gray-100 flex gap-3 flex-shrink-0">
+      <button onclick="_tutupModalKonfirmasiBayar()" id="mkb-btn-batal"
+        class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+      <button onclick="_eksekusiModalKonfirmasiBayar()" id="mkb-btn-konfirmasi"
+        class="flex-1 py-2.5 text-white text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700">
+        <i class="fas fa-check text-xs" id="mkb-btn-icon"></i>
+        <span id="mkb-btn-label">Konfirmasi</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Syarat & Ketentuan ── -->
+<div id="modal-sk" role="dialog" aria-modal="true" aria-labelledby="modal-sk-title"
+  class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+  onclick="if(event.target===this)tutupModalSK()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden" style="max-height:90vh">
+    <div class="px-5 pt-5 pb-4 border-b border-gray-100 flex items-start justify-between gap-3 flex-shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-primary-50 flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-clipboard-list text-primary-600 text-sm"></i>
+        </div>
+        <div class="min-w-0">
+          <h3 class="font-bold text-gray-800 text-sm leading-tight" id="modal-sk-title">Syarat &amp; Ketentuan</h3>
+          <p class="text-xs text-gray-400 mt-0.5 truncate" id="modal-sk-subtitle"></p>
+        </div>
+      </div>
+      <button onclick="tutupModalSK()" aria-label="Tutup"
+        class="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-700 flex items-center justify-center flex-shrink-0 transition">
+        <i class="fas fa-times text-xs"></i>
+      </button>
+    </div>
+    <div class="px-5 py-3 flex flex-wrap gap-2 border-b border-gray-50 flex-shrink-0" id="modal-sk-chips"></div>
+    <div class="px-5 py-3 grid grid-cols-2 gap-2.5 border-b border-gray-50 flex-shrink-0" id="modal-sk-stats"></div>
+    <div class="flex-1 overflow-y-auto px-5 py-4 min-h-0">
+      <p class="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-3">Detail S&amp;K</p>
+      <div id="modal-sk-body" class="space-y-1.5"></div>
+    </div>
+    <div class="px-5 py-4 border-t border-gray-100 flex-shrink-0">
+      <button onclick="tutupModalSK()"
+        class="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2">
+        <i class="fas fa-check text-xs"></i> Mengerti
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Pilih Voucher Checkout ── -->
+<div id="modal-pilih-voucher-checkout" role="dialog" aria-modal="true" aria-labelledby="mpvc-title"
+  class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+  onclick="if(event.target===this)tutupModalPilihVoucherCheckout()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden max-h-[90dvh]">
+    <div class="px-5 pt-5 pb-4 border-b border-gray-100 flex items-start justify-between gap-3 flex-shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-ticket-alt text-amber-600 text-sm"></i>
+        </div>
+        <div class="min-w-0">
+          <h3 class="font-bold text-gray-800 text-sm leading-tight" id="mpvc-title">Pilih Voucher</h3>
+          <p class="text-xs text-gray-400 mt-0.5 truncate" id="mpvc-subtitle">Gunakan voucher untuk diskon transaksi</p>
+        </div>
+      </div>
+      <button onclick="tutupModalPilihVoucherCheckout()" aria-label="Tutup"
+        class="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-700 flex items-center justify-center flex-shrink-0 transition">
+        <i class="fas fa-times text-xs"></i>
+      </button>
+    </div>
+    <div class="px-5 py-3 flex gap-2 border-b border-gray-50 overflow-x-auto no-scrollbar flex-shrink-0" id="mpvc-tabs">
+      <button onclick="setMpvcFilter('pembelian')" id="mpvc-tab-pembelian"
+        class="flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-transparent">
+        <span class="inline-flex items-center gap-1.5"><i class="fas fa-shopping-cart text-xs"></i> Belanja</span>
+      </button>
+      <button onclick="setMpvcFilter('cicilan')" id="mpvc-tab-cicilan"
+        class="flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-transparent">
+        <span class="inline-flex items-center gap-1.5"><i class="fas fa-calendar-alt text-xs"></i> Cicilan</span>
+      </button>
+    </div>
+    <div class="px-5 py-4 flex-1 overflow-y-auto" id="mpvc-list">
+      <div class="py-8 text-center text-gray-400 text-xs"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+    </div>
+    <div class="px-5 py-3 border-t border-gray-100 bg-gray-50 flex-shrink-0">
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-gray-600 font-medium">Total diskon terpilih</span>
+        <span class="font-bold text-amber-600" id="mpvc-total-diskon">−Rp 0</span>
+      </div>
+    </div>
+    <div class="px-5 py-4 border-t border-gray-100 flex-shrink-0 flex gap-3">
+      <button onclick="tutupModalPilihVoucherCheckout()"
+        class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+      <button onclick="terapkanVoucherCheckoutModal()"
+        class="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+        id="mpvc-btn-terapkan" disabled>
+        <i class="fas fa-check text-xs"></i> Terapkan Voucher
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,271 @@
+<div id="view-register-success"
+    class="app-view hidden min-h-screen flex flex-col md:flex-row items-center justify-start md:justify-center bg-gradient-to-br from-green-50 via-white to-emerald-50/50 px-4 pt-10 pb-6 md:py-8 overflow-x-hidden overflow-y-auto">
+    
+    <!-- Background decorative elements -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-24 -left-24 w-96 h-96 bg-green-100/40 rounded-full blur-3xl animate-pulse-slow"></div>
+        <div class="absolute top-1/2 right-0 w-72 h-72 bg-emerald-100/30 rounded-full blur-3xl animate-pulse-slow" style="animation-delay: 2s;"></div>
+        <div class="absolute -bottom-24 left-1/3 w-80 h-80 bg-teal-100/20 rounded-full blur-3xl animate-pulse-slow" style="animation-delay: 4s;"></div>
+    </div>
+
+    <div class="relative z-10 w-full max-w-5xl flex flex-col md:flex-row gap-8 md:gap-16 items-center">
+        
+        <!-- Left side: Success Animation & Info -->
+        <div class="flex-1 max-w-md mx-auto w-full text-center md:text-left space-y-6 animate-fade-in-up">
+            <!-- Badge -->
+            <div class="inline-flex items-center gap-2 px-4 py-2 bg-green-50/80 backdrop-blur-md border border-green-200 rounded-full shadow-sm">
+                <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span class="text-xs font-semibold text-green-700">Pendaftaran Berhasil</span>
+            </div>
+            
+            <div class="space-y-4">
+                <!-- Logo -->
+                <div class="flex items-center justify-start md:justify-center md:justify-start gap-3">
+                    <div class="w-14 h-14 bg-primary-700 rounded-2xl flex items-center justify-start md:justify-center shadow-lg shadow-primary-700/30 overflow-hidden relative" id="reg-success-logo-wrap">
+                        <i class="fas fa-mosque text-white text-3xl" id="reg-success-logo-icon"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Koperasi Madrasah</h1>
+                        <p class="text-primary-700 font-semibold">Nurul Falah</p>
+                    </div>
+                </div>
+                
+                <!-- Headline -->
+                <h2 class="text-4xl md:text-5xl font-extrabold text-gray-900 leading-tight tracking-tight">
+                    Selamat Bergabung! <br class="hidden md:block" />
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-green-600 to-emerald-600">Anda Resmi Terdaftar</span>
+                </h2>
+                
+                <p class="text-gray-600 text-lg leading-relaxed">
+                    Akun Anda telah berhasil dibuat. Kelola keuangan koperasi Anda dengan mudah dan aman bersama kami.
+                </p>
+            </div>
+
+            <!-- Benefits Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6">
+                <div class="bg-white/60 backdrop-blur-sm border border-green-100 rounded-xl p-4 text-center hover:bg-white/80 transition-all duration-300 hover:shadow-md hover:-translate-y-1">
+                    <div class="w-10 h-10 mx-auto mb-2 bg-green-100 text-green-600 rounded-full flex items-center justify-start md:justify-center">
+                        <i class="fas fa-check-circle text-lg"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-gray-700">Akun Aktif</p>
+                </div>
+                <div class="bg-white/60 backdrop-blur-sm border border-green-100 rounded-xl p-4 text-center hover:bg-white/80 transition-all duration-300 hover:shadow-md hover:-translate-y-1">
+                    <div class="w-10 h-10 mx-auto mb-2 bg-blue-100 text-blue-600 rounded-full flex items-center justify-start md:justify-center">
+                        <i class="fas fa-shield-alt text-lg"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-gray-700">Keamanan Terjamin</p>
+                </div>
+                <div class="bg-white/60 backdrop-blur-sm border border-green-100 rounded-xl p-4 text-center hover:bg-white/80 transition-all duration-300 hover:shadow-md hover:-translate-y-1">
+                    <div class="w-10 h-10 mx-auto mb-2 bg-purple-100 text-purple-600 rounded-full flex items-center justify-start md:justify-center">
+                        <i class="fas fa-gift text-lg"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-gray-700">Akses Layanan</p>
+                </div>
+            </div>
+
+            <!-- Next Steps -->
+            <div class="hidden md:block pt-4">
+                <div class="bg-white/60 backdrop-blur-sm border border-green-100 rounded-2xl p-4">
+                    <p class="text-xs font-semibold text-gray-600 mb-3">Langkah Selanjutnya:</p>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-3 p-2 bg-green-50/50 rounded-xl border border-green-100">
+                            <div class="w-7 h-7 bg-green-500 rounded-full flex items-center justify-start md:justify-center text-xs font-bold text-white">1</div>
+                            <span class="text-xs text-gray-700">Login ke akun Anda</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-2 bg-gray-50/50 rounded-xl border border-gray-100">
+                            <div class="w-7 h-7 bg-gray-300 rounded-full flex items-center justify-start md:justify-center text-xs font-bold text-gray-600">2</div>
+                            <span class="text-xs text-gray-500">Lengkapi profil Anda</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-2 bg-gray-50/50 rounded-xl border border-gray-100">
+                            <div class="w-7 h-7 bg-gray-300 rounded-full flex items-center justify-start md:justify-center text-xs font-bold text-gray-600">3</div>
+                            <span class="text-xs text-gray-500">Mulai gunakan layanan</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right side: Success Card -->
+        <div class="flex-1 max-w-md w-full">
+            <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl shadow-green-900/10 border border-white/20 overflow-hidden animate-fade-in-up" style="animation-delay: 0.2s;">
+                
+                <!-- Success Header with Animation -->
+                <div class="bg-gradient-to-r from-green-600 to-emerald-600 px-8 py-8 text-white relative overflow-hidden">
+                    <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxMCIgZmlsbD0id2hpdGUiIGZpbGwtb3BhY2l0eT0iMC4wNSIvPjwvc3ZnPg==')] opacity-30"></div>
+                    
+                    <!-- Animated Success Icon -->
+                    <div class="relative z-10 flex flex-col items-center">
+                        <div class="relative mb-4">
+                            <!-- Outer ring animation -->
+                            <div class="absolute inset-0 w-28 h-28 rounded-full bg-white/20 animate-ping-slow"></div>
+                            <!-- Middle ring -->
+                            <div class="absolute inset-2 w-24 h-24 rounded-full bg-white/10"></div>
+                            <!-- Main circle -->
+                            <div class="relative w-28 h-28 bg-white rounded-full flex items-center justify-start md:justify-center shadow-lg">
+                                <div class="w-20 h-20 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-start md:justify-center animate-check-pop">
+                                    <i class="fas fa-check text-white text-4xl"></i>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h2 class="text-2xl font-extrabold text-center">Pendaftaran Berhasil!</h2>
+                        <p class="text-green-100 text-sm mt-1 text-center">Selamat! Akun Anda telah terdaftar</p>
+                    </div>
+                </div>
+
+                <!-- Content -->
+                <div class="px-8 py-6 space-y-5">
+                    <!-- User Info Card -->
+                    <div id="reg-success-content" class="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-100 rounded-xl p-4 animate-fade-in-up" style="animation-delay: 0.3s;">
+                    </div>
+
+                    <!-- Status Badge -->
+                    <div id="reg-success-status" class="hidden bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-4 animate-fade-in-up">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-start md:justify-center flex-shrink-0">
+                                <i class="fas fa-clock text-amber-600 text-sm"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-amber-800">Menunggu Verifikasi</p>
+                                <p class="text-xs text-amber-700 mt-1">Akun Anda sedang diproses oleh admin (1-2 hari kerja)</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="space-y-3">
+                        <a id="wa-link-success" href="#" target="_blank"
+                            class="flex items-center justify-start md:justify-center gap-3 w-full py-3.5 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold rounded-xl text-sm transition-all duration-300 transform hover:scale-[1.02] hover:shadow-lg hover:shadow-green-500/30 active:scale-[0.98]">
+                            <i class="fab fa-whatsapp text-lg"></i> Hubungi Admin via WhatsApp
+                        </a>
+                        
+                        <button onclick="showView('view-login')"
+                            class="w-full py-3.5 bg-gradient-to-r from-primary-700 to-green-600 hover:from-primary-800 hover:to-green-700 text-white font-bold rounded-xl text-sm transition-all duration-300 transform hover:scale-[1.02] hover:shadow-lg hover:shadow-primary-600/25 active:scale-[0.98] flex items-center justify-start md:justify-center gap-2 shadow-md shadow-primary-600/20">
+                            <i class="fas fa-sign-in-alt"></i> Login Sekarang
+                        </button>
+
+                        <div class="relative flex items-center justify-start md:justify-center py-2">
+                            <div class="absolute inset-0 flex items-center">
+                                <div class="w-full border-t border-gray-200"></div>
+                            </div>
+                            <span class="relative bg-white px-4 text-xs text-gray-400 font-medium">
+                                atau
+                            </span>
+                        </div>
+
+                        <button onclick="showView('view-landing')"
+                            class="w-full py-3 border-2 border-dashed border-gray-200 hover:border-primary-300 text-gray-600 hover:text-primary-700 font-semibold rounded-xl text-sm transition-all duration-300 flex items-center justify-start md:justify-center gap-2 hover:bg-primary-50/50">
+                            <i class="fas fa-home"></i> Kembali ke Beranda
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Footer Info -->
+                <div class="bg-gray-50/50 px-8 py-5 border-t border-gray-100">
+                    <div class="flex items-center justify-start md:justify-center gap-4 text-xs text-gray-400">
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-5 h-5 bg-green-100 text-green-600 rounded-full flex items-center justify-start md:justify-center">
+                                <i class="fas fa-check text-[8px]"></i>
+                            </div>
+                            <span class="font-medium">Terdaftar</span>
+                        </div>
+                        <div class="w-1 h-1 rounded-full bg-gray-300"></div>
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-5 h-5 bg-blue-100 text-blue-600 rounded-full flex items-center justify-start md:justify-center">
+                                <i class="fas fa-lock text-[8px]"></i>
+                            </div>
+                            <span class="font-medium">Aman</span>
+                        </div>
+                        <div class="w-1 h-1 rounded-full bg-gray-300"></div>
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-5 h-5 bg-purple-100 text-purple-600 rounded-full flex items-center justify-start md:justify-center">
+                                <i class="fas fa-certificate text-[8px]"></i>
+                            </div>
+                            <span class="font-medium">Terpercaya</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trust Indicators -->
+            <div class="mt-6 flex items-center justify-start md:justify-center md:justify-start gap-3 text-xs text-gray-400">
+                <div class="flex items-center gap-1">
+                    <i class="fas fa-lock text-green-500"></i>
+                    <span class="font-medium">Terenkripsi</span>
+                </div>
+                <div class="w-1 h-1 rounded-full bg-gray-300"></div>
+                <div class="flex items-center gap-1">
+                    <i class="fas fa-certificate text-primary-500"></i>
+                    <span class="font-medium">Terpercaya</span>
+                </div>
+                <div class="w-1 h-1 rounded-full bg-gray-300"></div>
+                <div class="flex items-center gap-1">
+                    <i class="fas fa-headset text-blue-500"></i>
+                    <span class="font-medium">Support 24/7</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes pulse-slow {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.7; transform: scale(1.1); }
+    }
+    .animate-pulse-slow {
+        animation: pulse-slow 8s ease-in-out infinite;
+    }
+    @keyframes ping-slow {
+        0% { transform: scale(1); opacity: 0.3; }
+        75%, 100% { transform: scale(1.2); opacity: 0; }
+    }
+    .animate-ping-slow {
+        animation: ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    @keyframes check-pop {
+        0% { transform: scale(0); }
+        50% { transform: scale(1.2); }
+        100% { transform: scale(1); }
+    }
+    .animate-check-pop {
+        animation: check-pop 0.5s ease-out 0.3s both;
+    }
+    @keyframes fade-in-up {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+        animation: fade-in-up 0.6s ease-out forwards;
+    }
+
+    /* Fix overflow pada mobile */
+    @media (max-width: 767px) {
+        #view-register-success {
+            min-height: 100dvh;
+            min-height: -webkit-fill-available;
+            padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 24px);
+        }
+
+        /* Container utama menyesuaikan tinggi viewport */
+        #view-register-success > .relative {
+            padding-bottom: 16px;
+        }
+
+        /* Trust indicators spacing */
+        #view-register-success .mt-6 {
+            margin-bottom: 16px;
+            margin-top: 12px;
+        }
+
+        /* Hide left side on mobile for better focus */
+        #view-register-success > .relative > .flex-col:first-child {
+            display: none;
+        }
+
+        /* Center the success card */
+        #view-register-success > .relative > .flex-1 {
+            max-width: 100%;
+        }
+    }
+</style>

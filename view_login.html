@@ -1,0 +1,182 @@
+<div id="view-login"
+    class="app-view hidden min-h-screen flex flex-col md:flex-row items-center justify-start md:justify-center bg-gradient-to-br from-primary-50 via-white to-primary-100/30 px-4 pt-10 pb-6 md:py-8 overflow-x-hidden">
+    
+    <!-- Background decorative elements -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-24 -left-24 w-96 h-96 bg-primary-100/30 rounded-full blur-3xl animate-pulse-slow"></div>
+        <div class="absolute top-1/2 right-0 w-72 h-72 bg-green-100/30 rounded-full blur-3xl animate-pulse-slow" style="animation-delay: 2s;"></div>
+        <div class="absolute -bottom-24 left-1/3 w-80 h-80 bg-primary-200/20 rounded-full blur-3xl animate-pulse-slow" style="animation-delay: 4s;"></div>
+    </div>
+
+    <div class="relative z-10 w-full max-w-5xl flex flex-col md:flex-row gap-8 md:gap-16 items-center">
+        
+        <!-- Left side: Branding & Value Proposition -->
+        <div class="flex-1 max-w-md mx-auto w-full text-center md:text-left space-y-6 animate-fade-in-up">
+            <div class="inline-flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-md border border-primary-100 rounded-full shadow-sm">
+                <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span class="text-xs font-semibold text-primary-700">Layanan Digital Terpercaya</span>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="flex items-center justify-start md:justify-center md:justify-start gap-3">
+                    <div class="w-14 h-14 bg-primary-700 rounded-2xl flex items-center justify-start md:justify-center shadow-lg shadow-primary-700/30 overflow-hidden relative" id="login-logo-wrap">
+                        <i class="fas fa-mosque text-white text-3xl" id="login-logo-icon"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Koperasi Madrasah</h1>
+                        <p class="text-primary-700 font-semibold">Nurul Falah</p>
+                    </div>
+                </div>
+                
+                <h2 class="text-4xl md:text-5xl font-extrabold text-gray-900 leading-tight tracking-tight">
+                    Manajemen Keuangan <br class="hidden md:block" />
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary-600 to-green-600">Modern & Praktis</span>
+                </h2>
+                
+                <p class="text-gray-600 text-lg leading-relaxed">
+                    Kelola keuangan koperasi Anda dengan mudah, aman, dan terpercaya. 
+                    Akses berbagai layanan koperasi kapan saja, di mana saja.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6">
+                <div class="bg-white/60 backdrop-blur-sm border border-primary-100 rounded-xl p-4 text-center hover:bg-white/80 transition-all duration-300 hover:shadow-md hover:-translate-y-1">
+                    <div class="w-10 h-10 mx-auto mb-2 bg-primary-100 text-primary-600 rounded-full flex items-center justify-start md:justify-center">
+                        <i class="fas fa-shield-alt text-lg"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-gray-700">Keamanan Terjamin</p>
+                </div>
+                <div class="bg-white/60 backdrop-blur-sm border border-primary-100 rounded-xl p-4 text-center hover:bg-white/80 transition-all duration-300 hover:shadow-md hover:-translate-y-1">
+                    <div class="w-10 h-10 mx-auto mb-2 bg-green-100 text-green-600 rounded-full flex items-center justify-start md:justify-center">
+                        <i class="fas fa-bolt text-lg"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-gray-700">Cepat & Mudah</p>
+                </div>
+                <div class="bg-white/60 backdrop-blur-sm border border-primary-100 rounded-xl p-4 text-center hover:bg-white/80 transition-all duration-300 hover:shadow-md hover:-translate-y-1">
+                    <div class="w-10 h-10 mx-auto mb-2 bg-blue-100 text-blue-600 rounded-full flex items-center justify-start md:justify-center">
+                        <i class="fas fa-headset text-lg"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-gray-700">Dukungan 24/7</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right side: Login Form -->
+        <div class="flex-1 max-w-md w-full">
+            <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl shadow-primary-900/10 border border-white/20 overflow-hidden animate-fade-in-up" style="animation-delay: 0.2s;">
+                <!-- Header -->
+                <div class="bg-gradient-to-r from-primary-700 to-green-600 px-8 py-8 text-white relative overflow-hidden">
+                    <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxMCIgZmlsbD0id2hpdGUiIGZpbGwtb3BhY2l0eT0iMC4wNSIvPjwvc3ZnPg==')] opacity-30"></div>
+                    <div class="relative z-10">
+                        <h2 class="text-2xl font-extrabold mb-1">Selamat Datang!</h2>
+                        <p class="text-primary-100 text-sm">Masuk untuk mengelola keuangan Anda</p>
+                    </div>
+                </div>
+
+                <!-- Form -->
+                <div class="px-8 py-8 space-y-6">
+                    <div class="space-y-3">
+                        <label for="login-email" class="block text-sm font-semibold text-gray-700 ml-1">
+                            <i class="fas fa-envelope text-xs text-primary-600 mr-2"></i>Email
+                        </label>
+                        <div class="relative group">
+                            <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-600 transition-colors z-10 pointer-events-none">
+                                <i class="fas fa-envelope"></i>
+                            </div>
+                            <input type="email" id="login-email" placeholder="email@contoh.com"
+                                class="w-full pl-12 pr-4 py-3.5 bg-gray-50/50 border-2 border-gray-100 rounded-xl text-sm transition-all focus:bg-white focus:border-primary-600 focus:shadow-lg focus:shadow-primary-600/10 outline-none"
+                                onkeydown="if(event.key==='Enter')doLogin()" autocomplete="email" />
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between ml-1">
+                            <label for="login-password" class="block text-sm font-semibold text-gray-700">
+                                <i class="fas fa-lock text-xs text-primary-600 mr-2"></i>Password
+                            </label>
+                            <button onclick="openModalLupaPassword()" 
+                                class="text-xs font-semibold text-primary-600 hover:text-primary-700 transition-colors">
+                                Lupa password?
+                            </button>
+                        </div>
+                        <div class="relative group">
+                            <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-600 transition-colors z-10 pointer-events-none">
+                                <i class="fas fa-lock"></i>
+                            </div>
+                            <input type="password" id="login-password" placeholder="••••••••"
+                                class="w-full pl-12 pr-12 py-3.5 bg-gray-50/50 border-2 border-gray-100 rounded-xl text-sm transition-all focus:bg-white focus:border-primary-600 focus:shadow-lg focus:shadow-primary-600/10 outline-none"
+                                onkeydown="if(event.key==='Enter')doLogin()" autocomplete="current-password" />
+                            <button type="button" onclick="togglePw('login-password','icon-lpw')"
+                                aria-label="Tampilkan/sembunyikan password"
+                                class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-primary-600 transition-colors z-10">
+                                <i id="icon-lpw" class="fas fa-eye text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="btn-login" onclick="doLogin()"
+                        class="w-full py-3.5 bg-gradient-to-r from-primary-700 to-green-600 hover:from-primary-800 hover:to-green-700 text-white font-bold rounded-xl text-sm transition-all duration-300 transform hover:scale-[1.02] hover:shadow-lg hover:shadow-primary-600/25 active:scale-[0.98] flex items-center justify-start md:justify-center gap-2 shadow-md shadow-primary-600/20">
+                        <i class="fas fa-sign-in-alt"></i> Masuk
+                    </button>
+
+                    <div class="relative flex items-center justify-start md:justify-center py-2">
+                        <div class="absolute inset-0 flex items-center">
+                            <div class="w-full border-t border-gray-200"></div>
+                        </div>
+                        <span class="relative bg-white px-4 text-xs text-gray-400 font-medium">
+                            Atau daftar akun baru
+                        </span>
+                    </div>
+
+                    <button onclick="showView('view-register')"
+                        class="w-full py-3.5 border-2 border-dashed border-primary-200 text-primary-700 hover:border-primary-600 hover:bg-primary-50/50 font-semibold rounded-xl text-sm transition-all duration-300 flex items-center justify-start md:justify-center gap-2 hover:shadow-sm">
+                        <i class="fas fa-user-plus"></i> Daftar Sekarang
+                    </button>
+                </div>
+
+                <!-- Footer -->
+                <div class="bg-gray-50/50 px-8 py-5 border-t border-gray-100">
+                    <button onclick="showView('view-landing')"
+                        class="w-full py-2.5 text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors flex items-center justify-start md:justify-center gap-2">
+                        <i class="fas fa-arrow-left"></i> Kembali ke Beranda
+                    </button>
+                </div>
+            </div>
+
+            <!-- Trust indicators -->
+            <div class="mt-6 flex items-center justify-start md:justify-center md:justify-start gap-3 text-xs text-gray-400">
+                <div class="flex items-center gap-1">
+                    <i class="fas fa-lock text-green-500"></i>
+                    <span class="font-medium">Terenkripsi</span>
+                </div>
+                <div class="w-1 h-1 rounded-full bg-gray-300"></div>
+                <div class="flex items-center gap-1">
+                    <i class="fas fa-certificate text-primary-500"></i>
+                    <span class="font-medium">Terpercaya</span>
+                </div>
+                <div class="w-1 h-1 rounded-full bg-gray-300"></div>
+                <div class="flex items-center gap-1">
+                    <i class="fas fa-clock text-blue-500"></i>
+                    <span class="font-medium">Auto-logout 1 jam</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes pulse-slow {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.7; transform: scale(1.1); }
+    }
+    .animate-pulse-slow {
+        animation: pulse-slow 8s ease-in-out infinite;
+    }
+    @keyframes fade-in-up {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+        animation: fade-in-up 0.6s ease-out forwards;
+    }
+</style>

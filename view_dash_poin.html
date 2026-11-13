@@ -1,0 +1,235 @@
+<!-- ── Halaman Poin Saya (Anggota) ── -->
+<div id="section-poin-saya" class="db-section hidden section-enter">
+  <div id="poin-saya-loading" class="space-y-4">
+    <div class="skeleton h-44 rounded-2xl"></div>
+    <div class="skeleton h-32 rounded-2xl"></div>
+  </div>
+  <div id="poin-saya-content" class="hidden space-y-4">
+    <div id="hero-level-loyalitas"
+      class="rounded-2xl p-5 text-white shadow-lg relative overflow-hidden bg-gradient-to-br from-slate-500 to-slate-700">
+      <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
+      <div class="flex items-start justify-between gap-3 relative">
+        <div class="min-w-0">
+          <p class="text-white/70 text-xs font-semibold mb-1"><i class="fas fa-medal mr-1"></i>Level Loyalitas Anda</p>
+          <p class="text-2xl font-extrabold tracking-tight flex items-center gap-2">
+            <span id="level-icon" aria-hidden="true"></span>
+            <span id="level-nama">Basic</span>
+          </p>
+          <p class="text-white/80 text-xs mt-1"><span id="level-pengganda" class="font-bold">x1,0</span> perolehan poin</p>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <p class="text-white/70 text-[11px] font-semibold uppercase tracking-wide">Saldo Poin</p>
+          <p class="text-2xl font-extrabold" id="level-saldo">0</p>
+          <button onclick="openModalTentangPoin()"
+            class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white/90 text-[10px] font-semibold rounded-full transition"
+            aria-label="Tentang Poin Loyalitas"><i class="fas fa-info-circle"></i> Tentang</button>
+        </div>
+      </div>
+      <div id="progress-level" class="mt-4 relative">
+        <div class="flex justify-between text-xs text-white/80 mb-1.5">
+          <span id="level-progress-label">Progres ke level berikutnya</span>
+          <span id="level-progress-pct">0%</span>
+        </div>
+        <div class="poin-progress bg-white/20">
+          <div class="poin-progress-bar" id="level-bar" style="width:0%"></div>
+        </div>
+        <p class="text-xs text-white/90 mt-1" id="level-progress-note">—</p>
+      </div>
+      <div class="mt-4 pt-3 border-t border-white/20">
+        <div class="flex justify-between text-xs text-white/80 mb-1.5">
+          <span>Progres ke reward berikutnya</span>
+          <span id="poin-sisa">—</span>
+        </div>
+        <div class="poin-progress">
+          <div class="poin-progress-bar" id="poin-bar" style="width:0%"></div>
+        </div>
+        <p class="text-xs text-white/70 mt-1" id="poin-target-text">—</p>
+      </div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="font-bold text-gray-800 text-sm"><i class="fas fa-gift text-amber-500 mr-2"></i>Tukar Poin Jadi Voucher</h3>
+        <span class="text-xs text-gray-400">Pakai saat checkout</span>
+      </div>
+      <div class="px-5 py-2.5 border-b border-gray-50 flex gap-2 overflow-x-auto no-scrollbar" id="filter-katalog-chips">
+        <button data-filter="" onclick="filterKatalogTukar(this, '')"
+          class="filter-katalog-btn flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border transition bg-amber-500 text-white border-amber-500">Semua</button>
+        <button data-filter="DISKON_PEMBELIAN" onclick="filterKatalogTukar(this, 'DISKON_PEMBELIAN')"
+          class="filter-katalog-btn flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border transition bg-white text-blue-700 border-blue-200 hover:bg-blue-50">
+          <i class="fas fa-tag mr-1 text-[10px]"></i>Diskon Pembelian</button>
+        <button data-filter="DISKON_ANGSURAN" onclick="filterKatalogTukar(this, 'DISKON_ANGSURAN')"
+          class="filter-katalog-btn flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border transition bg-white text-purple-700 border-purple-200 hover:bg-purple-50">
+          <i class="fas fa-receipt mr-1 text-[10px]"></i>Diskon Angsuran</button>
+        <button data-filter="SALDO_SUKARELA" onclick="filterKatalogTukar(this, 'SALDO_SUKARELA')"
+          class="filter-katalog-btn flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border transition bg-white text-green-700 border-green-200 hover:bg-green-50">
+          <i class="fas fa-piggy-bank mr-1 text-[10px]"></i>Saldo Sukarela</button>
+      </div>
+      <div class="overflow-y-auto" style="max-height:360px;">
+        <div class="divide-y divide-gray-50" id="tabel-tukar-poin"></div>
+        <div id="tabel-tukar-poin-empty" class="hidden px-5 py-10 text-center text-gray-400 text-sm">
+          <i class="fas fa-filter text-2xl text-gray-200 block mb-2"></i>Tidak ada item untuk tipe ini.
+        </div>
+      </div>
+    </div>
+    <div id="card-tabel-level" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <button type="button" id="accordion-toggle-level" onclick="toggleAccordionLevel()"
+        class="w-full px-5 py-3.5 border-b border-gray-100 flex items-center justify-between cursor-pointer hover:bg-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300 focus:ring-inset"
+        aria-expanded="false" aria-controls="accordion-content-level">
+        <h3 class="font-bold text-gray-800 text-sm"><i class="fas fa-layer-group text-amber-500 mr-2"></i>Daftar Level Loyalitas</h3>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-gray-400">Pengganda perolehan poin</span>
+          <i id="accordion-icon-level" class="fas fa-chevron-up text-gray-400 text-xs transition-transform duration-300" style="transform:rotate(180deg)"></i>
+        </div>
+      </button>
+      <div id="accordion-content-level" class="transition-all duration-300 ease-in-out overflow-hidden" style="max-height:0px;">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" role="table">
+            <thead>
+              <tr class="border-b border-gray-100 bg-gray-50">
+                <th class="text-left px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase" scope="col">Level</th>
+                <th class="text-left px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase" scope="col">Rentang Poin</th>
+                <th class="text-right px-4 py-2.5 text-[11px] font-semibold text-gray-500 uppercase" scope="col">Pengganda</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-tabel-level"></tbody>
+          </table>
+        </div>
+        <div class="px-5 py-2.5 border-t border-gray-100 bg-amber-50/50">
+          <p class="text-[11px] text-amber-700"><i class="fas fa-info-circle mr-1"></i>Saldo poin akan direset otomatis setiap 1 Januari.</p>
+        </div>
+      </div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="font-bold text-gray-800 text-sm">Riwayat Poin</h3>
+        <span class="text-xs text-gray-400">20 transaksi terakhir</span>
+      </div>
+      <div id="poin-saya-filter" class="hidden gap-2 px-5 py-2.5 border-b border-gray-100"></div>
+      <div id="riwayat-poin-saya" class="divide-y divide-gray-50">
+        <div class="px-5 py-10 text-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Halaman Admin Poin ── -->
+<div id="section-admin-poin" class="db-section hidden section-enter">
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+    <div class="stat-card bg-amber-500 rounded-2xl p-4 shadow-sm col-span-2">
+      <p class="text-white/70 text-xs font-semibold mb-1">Total Poin Beredar</p>
+      <p class="text-2xl font-extrabold text-white" id="adm-total-poin">—</p>
+      <p class="text-white/60 text-xs mt-0.5">Semua anggota aktif</p>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <p class="text-xs text-gray-500 mb-1">Total Anggota</p>
+      <p class="text-xl font-extrabold text-gray-800" id="adm-poin-anggota">—</p>
+    </div>
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <p class="text-xs text-gray-500 mb-1">Top Poin</p>
+      <p class="text-sm font-extrabold text-primary-700 truncate" id="adm-top-poin-nama">—</p>
+      <p class="text-xs text-gray-400" id="adm-top-poin-val">—</p>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-5">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <h3 class="font-bold text-gray-800 text-sm">Distribusi Level Anggota</h3>
+        <p class="text-[11px] text-gray-400 mt-0.5">Sebaran anggota berdasarkan level loyalitas saat ini.</p>
+      </div>
+      <i class="fas fa-layer-group text-amber-400" aria-hidden="true"></i>
+    </div>
+    <div id="grid-distribusi-level" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" aria-label="Distribusi level anggota">
+      <div class="col-span-full text-center py-6 text-gray-400 text-xs"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat distribusi level…</div>
+    </div>
+  </div>
+  <div class="flex gap-3 mb-4">
+    <div class="flex-1 relative">
+      <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm z-10 pointer-events-none"></i>
+      <input type="text" id="cari-poin" placeholder="Cari nama atau ID anggota…" oninput="filterTabelPoin()"
+        class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white" aria-label="Cari anggota" />
+    </div>
+    <button onclick="loadPoinAdmin()"
+      class="px-4 py-2.5 border border-gray-200 text-gray-600 text-sm rounded-xl hover:bg-gray-50 transition" aria-label="Refresh data">
+      <i class="fas fa-sync-alt"></i>
+    </button>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm" role="table">
+        <thead>
+          <tr class="border-b border-gray-100 bg-gray-50">
+            <th class="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Peringkat</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Anggota</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Level</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Poin</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-poin"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ── Halaman Admin Katalog Tukar Poin ── -->
+<div id="section-admin-tukar-poin" class="db-section hidden section-enter">
+  <div class="flex items-center justify-between mb-4 gap-3 flex-wrap">
+    <div>
+      <h3 class="font-bold text-gray-800 text-base">Katalog Tukar Poin</h3>
+      <p class="text-xs text-gray-400 mt-0.5">Kelola item yang dapat ditukar oleh anggota dengan poin loyalitas.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="loadAdminTukarPoin()"
+        class="px-3 py-2 border border-gray-200 text-gray-600 text-xs rounded-xl hover:bg-gray-50 transition" aria-label="Refresh katalog">
+        <i class="fas fa-sync-alt"></i>
+      </button>
+      <button id="btn-tambah-item-katalog" onclick="tambahItemKatalog()"
+        class="flex items-center gap-1.5 px-4 py-2 bg-primary-700 text-white text-xs font-bold rounded-xl hover:bg-primary-800 transition">
+        <i class="fas fa-plus"></i>Tambah Item
+      </button>
+    </div>
+  </div>
+  <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+    <div class="flex-1 relative">
+      <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm z-10 pointer-events-none"></i>
+      <input type="text" id="cari-katalog" placeholder="Cari nama atau ID item…" oninput="filterKatalogTukarPoin()"
+        class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white" aria-label="Cari item katalog" />
+    </div>
+    <div class="flex gap-2 flex-wrap">
+      <select id="filter-jenis-katalog" onchange="filterKatalogTukarPoin()" aria-label="Filter jenis katalog"
+        class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+        <option value="">Semua Jenis</option>
+        <option value="DISKON_PEMBELIAN">Diskon Pembelian</option>
+        <option value="DISKON_ANGSURAN">Diskon Angsuran</option>
+        <option value="SALDO_SUKARELA">Saldo Sukarela</option>
+      </select>
+      <select id="filter-status-katalog" onchange="filterKatalogTukarPoin()" aria-label="Filter status katalog"
+        class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+        <option value="">Semua Status</option>
+        <option value="Aktif">Aktif</option>
+        <option value="Nonaktif">Nonaktif</option>
+      </select>
+    </div>
+  </div>
+  <div id="katalog-stat-chips" class="flex flex-wrap gap-2 mb-4"></div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table id="tabel-katalog-tukar-poin" class="w-full text-sm" role="table">
+        <thead>
+          <tr class="border-b border-gray-100 bg-gray-50">
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Nama</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Jenis</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Poin Dibutuhkan</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Nilai (Rp)</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Masa Berlaku</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Status</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Tgl Update</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase" scope="col">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-katalog-tukar-poin"></tbody>
+      </table>
+    </div>
+    <div class="px-4 py-3 border-t border-gray-50 text-xs text-gray-400" id="info-katalog"></div>
+  </div>
+</div>

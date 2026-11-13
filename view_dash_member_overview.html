@@ -1,0 +1,73 @@
+<div id="section-anggota-overview" class="db-section hidden section-enter">
+  <div class="bg-primary-700 rounded-2xl p-5 sm:p-6 text-white mb-6 relative overflow-hidden">
+    <div class="absolute top-0 right-0 w-40 h-40 bg-white/5 rounded-full -translate-y-10 translate-x-10 pointer-events-none"></div>
+    <p class="text-white/70 text-sm" id="ov-greeting">Selamat datang kembali,</p>
+    <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5" id="ov-nama">—</h2>
+    <div class="flex items-center gap-2 mt-2">
+      <span class="text-xs bg-white/15 px-2.5 py-1 rounded-full font-medium" id="ov-role">—</span>
+      <span class="text-xs text-white/60" id="ov-kelas"></span>
+    </div>
+    <div class="mt-4 flex gap-3">
+      <button onclick="showView('view-landing');setTimeout(function(){scrollToProduk();},100)"
+        class="text-sm font-semibold text-white bg-white/15 hover:bg-white/25 px-4 py-2 rounded-lg transition flex items-center gap-2">
+        <i class="fas fa-store text-xs"></i>Lihat Katalog
+      </button>
+      <button onclick="loadSection('section-profil')"
+        class="text-sm font-semibold text-white bg-white/15 hover:bg-white/25 px-4 py-2 rounded-lg transition flex items-center gap-2">
+        <i class="fas fa-user-edit text-xs"></i>Edit Profil
+      </button>
+    </div>
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="stat-card bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+      <div class="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center mb-3"><i
+          class="fas fa-box text-blue-500"></i></div>
+      <div class="text-2xl font-extrabold text-gray-800" id="ov-produk">—</div>
+      <div class="text-sm text-gray-500 mt-0.5">Produk Tersedia</div>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+      <div class="w-10 h-10 bg-primary-50 rounded-xl flex items-center justify-center mb-3"><i
+          class="fas fa-receipt text-primary-500"></i></div>
+      <div class="text-2xl font-extrabold text-gray-800" id="ov-trx-saya">—</div>
+      <div class="text-sm text-gray-500 mt-0.5">Transaksi Saya</div>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+      <div class="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center mb-3"><i
+          class="fas fa-coins text-emerald-500"></i></div>
+      <div class="text-base font-extrabold text-gray-800 leading-tight" id="ov-total-belanja">—</div>
+      <div class="text-sm text-gray-500 mt-0.5">Total Belanja</div>
+    </div>
+  </div>
+  <div class="grid grid-cols-3 gap-3 mt-3">
+    <button onclick="loadSection('section-poin-saya')"
+      class="stat-card bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 text-left hover:shadow-md transition">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-amber-100 rounded-xl flex items-center justify-center"><i
+            class="fas fa-star text-amber-500 text-sm"></i></div>
+        <i class="fas fa-chevron-right text-amber-300 text-xs"></i>
+      </div>
+      <div class="text-xl font-extrabold text-amber-700" id="ov-poin">—</div>
+      <div class="text-xs text-amber-600 mt-0.5">Poin Loyalitas</div>
+    </button>
+    <button onclick="loadSection('section-wishlist')"
+      class="stat-card bg-gradient-to-br from-red-50 to-pink-50 border border-red-200 rounded-2xl p-4 text-left hover:shadow-md transition">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-red-100 rounded-xl flex items-center justify-center"><i
+            class="fas fa-heart text-red-400 text-sm"></i></div>
+        <i class="fas fa-chevron-right text-red-200 text-xs"></i>
+      </div>
+      <div class="text-xl font-extrabold text-red-600" id="ov-wishlist">—</div>
+      <div class="text-xs text-red-500 mt-0.5">Produk Tersimpan</div>
+    </button>
+    <button onclick="loadSection('section-simpanan-saya')"
+      class="stat-card bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-4 text-left hover:shadow-md transition">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-emerald-100 rounded-xl flex items-center justify-center"><i
+            class="fas fa-piggy-bank text-emerald-500 text-sm"></i></div>
+        <i class="fas fa-chevron-right text-emerald-300 text-xs"></i>
+      </div>
+      <div class="text-base font-extrabold text-emerald-700 leading-tight" id="ov-sukarela">—</div>
+      <div class="text-xs text-emerald-600 mt-0.5">Simpanan Sukarela</div>
+    </button>
+  </div>
+</div>

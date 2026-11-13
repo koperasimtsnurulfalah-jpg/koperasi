@@ -1,0 +1,16 @@
+<div id="section-wishlist" class="db-section hidden section-enter">
+  <div class="flex items-center justify-between mb-4">
+    <p class="text-xs text-gray-500">
+      <i class="fas fa-heart text-red-400 mr-1" aria-hidden="true"></i>Produk yang Anda simpan
+      <span id="wishlist-count" class="font-semibold text-gray-600"></span>
+    </p>
+    <button onclick="loadWishlist()" class="text-xs text-primary-600 hover:underline" aria-label="Refresh wishlist">
+      <i class="fas fa-sync-alt mr-1" aria-hidden="true"></i>Refresh
+    </button>
+  </div>
+  <div id="wishlist-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div class="col-span-full text-center py-16 text-gray-400">
+      <i class="fas fa-spinner fa-spin text-2xl block mb-3" aria-hidden="true"></i>Memuat wishlist...
+    </div>
+  </div>
+</div>

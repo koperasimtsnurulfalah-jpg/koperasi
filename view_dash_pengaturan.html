@@ -1,0 +1,266 @@
+<div id="section-admin-pengaturan" class="db-section hidden section-enter">
+  <div class="max-w-2xl mx-auto">
+    <div class="flex gap-1 mb-5 bg-white rounded-2xl shadow-sm border border-gray-100 p-1.5 overflow-x-auto no-scrollbar">
+      <button data-settab="umum" onclick="switchSettingTab('umum')"
+        class="settab-btn flex-1 min-w-max px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap bg-primary-700 text-white shadow-sm">
+        <i class="fas fa-store"></i>Umum
+      </button>
+      <button data-settab="loyalitas" onclick="switchSettingTab('loyalitas')"
+        class="settab-btn flex-1 min-w-max px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap text-gray-500 hover:bg-gray-100">
+        <i class="fas fa-star"></i>Loyalitas &amp; Biaya
+      </button>
+      <button data-settab="drive" onclick="switchSettingTab('drive')"
+        class="settab-btn flex-1 min-w-max px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap text-gray-500 hover:bg-gray-100">
+        <i class="fas fa-database"></i>Drive &amp; Backup
+      </button>
+      <button data-settab="sistem" onclick="switchSettingTab('sistem')"
+        class="settab-btn flex-1 min-w-max px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap text-gray-500 hover:bg-gray-100">
+        <i class="fas fa-sliders-h"></i>Sistem
+      </button>
+    </div>
+
+    <!-- Tab: Umum -->
+    <div id="settab-panel-umum" class="settab-panel space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2"><i class="fas fa-cog text-primary-500"></i>Informasi Koperasi</h3>
+        <div class="space-y-3">
+          <!-- Logo Koperasi -->
+          <div>
+            <label for="cfg-logo-input" class="block text-xs font-semibold text-gray-600 mb-2">Logo Koperasi</label>
+            <div class="flex items-center gap-4">
+              <div id="cfg-logo-preview-wrap"
+                class="w-16 h-16 rounded-xl bg-primary-700 flex items-center justify-center flex-shrink-0 overflow-hidden border-2 border-primary-100">
+                <i class="fas fa-mosque text-white text-2xl" id="cfg-logo-preview-icon"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <input type="file" id="cfg-logo-input" accept="image/jpeg,image/png,image/webp" class="hidden"
+                  onchange="handleLogoKoperasiSelect(this)" />
+                <button type="button" onclick="document.getElementById('cfg-logo-input').click()"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-semibold rounded-xl border border-primary-200 transition">
+                  <i class="fas fa-upload"></i>Pilih Gambar Logo
+                </button>
+                <button type="button" id="btn-hapus-logo" onclick="doHapusLogoKoperasi()"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-500 text-xs font-semibold rounded-xl border border-red-100 transition ml-2">
+                  <i class="fas fa-trash-alt"></i>Hapus
+                </button>
+                <p class="text-xs text-gray-400 mt-1.5">JPG/PNG/WebP, maks 2MB. Direkomendasikan ukuran persegi (misal 256×256px).</p>
+                <div id="cfg-logo-progress-wrap" class="hidden mt-2">
+                  <div class="w-full bg-gray-100 rounded-full h-1.5 mb-1">
+                    <div id="cfg-logo-bar" class="bg-primary-600 h-1.5 rounded-full transition-all duration-300" style="width:0%"></div>
+                  </div>
+                  <p id="cfg-logo-status" class="text-xs text-gray-500"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="cfg-nama" class="block text-xs font-semibold text-gray-600 mb-1.5">Nama Koperasi</label>
+              <input type="text" id="cfg-nama" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            </div>
+            <div>
+              <label for="cfg-tagline" class="block text-xs font-semibold text-gray-600 mb-1.5">Tagline</label>
+              <input type="text" id="cfg-tagline" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            </div>
+          </div>
+          <div>
+            <label for="cfg-alamat" class="block text-xs font-semibold text-gray-600 mb-1.5">Alamat</label>
+            <input type="text" id="cfg-alamat" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="cfg-wa" class="block text-xs font-semibold text-gray-600 mb-1.5">Telepon / WhatsApp Admin</label>
+              <input type="tel" id="cfg-wa" placeholder="62812xxxxxx (tanpa +)"
+                class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            </div>
+            <div>
+              <label for="cfg-email" class="block text-xs font-semibold text-gray-600 mb-1.5">Email Koperasi</label>
+              <input type="email" id="cfg-email" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            </div>
+          </div>
+          <div>
+            <label for="cfg-email-admin" class="block text-xs font-semibold text-gray-600 mb-1.5">Email Admin (penerima notifikasi)</label>
+            <input type="email" id="cfg-email-admin" placeholder="Email yang menerima notif sistem"
+              class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+          <div>
+            <label for="cfg-jam" class="block text-xs font-semibold text-gray-600 mb-1.5">Jam Operasional</label>
+            <input type="text" id="cfg-jam" placeholder="Contoh: Senin–Jumat: 07.30–14.00"
+              class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+          <div>
+            <label for="cfg-deskripsi" class="block text-xs font-semibold text-gray-600 mb-1.5">Deskripsi Singkat</label>
+            <textarea id="cfg-deskripsi" rows="2"
+              class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="cfg-tahun" class="block text-xs font-semibold text-gray-600 mb-1.5">Tahun Berdiri</label>
+              <input type="text" id="cfg-tahun" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            </div>
+            <div>
+              <label for="cfg-jumlah-anggota" class="block text-xs font-semibold text-gray-600 mb-1.5">Jumlah Anggota (tampilan)</label>
+              <input type="text" id="cfg-jumlah-anggota" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            </div>
+          </div>
+          <div>
+            <label for="cfg-stok-kritis" class="block text-xs font-semibold text-gray-600 mb-1.5">Threshold Stok Kritis <span class="font-normal text-gray-400">(alert jika stok di bawah angka ini)</span></label>
+            <input type="number" id="cfg-stok-kritis" min="1" max="100"
+              class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+          <div>
+            <label for="cfg-produk-gambar-folder" class="block text-xs font-semibold text-gray-600 mb-1.5">ID Folder Gambar Produk <span class="font-normal text-gray-400">(Google Drive)</span></label>
+            <div class="flex gap-2">
+              <input type="text" id="cfg-produk-gambar-folder"
+                placeholder="ID folder dari URL Drive untuk menyimpan foto produk"
+                class="flex-1 min-w-0 px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+              <button type="button" onclick="doTestFolder('cfg-produk-gambar-folder','test-produk-gambar-folder')"
+                class="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fas fa-plug"></i>Test Koneksi
+              </button>
+            </div>
+            <p id="test-produk-gambar-folder" class="text-[11px] mt-1"></p>
+            <p class="text-xs text-gray-400 mt-1"><i class="fas fa-info-circle mr-1"></i>Buka folder di Drive → salin ID dari URL (bagian setelah /folders/). Pastikan folder bisa diakses.</p>
+          </div>
+          <div>
+            <label for="cfg-profil-foto-folder" class="block text-xs font-semibold text-gray-600 mb-1.5">ID Folder Foto Profil Anggota <span class="font-normal text-gray-400">(Google Drive)</span></label>
+            <div class="flex gap-2">
+              <input type="text" id="cfg-profil-foto-folder"
+                placeholder="ID folder dari URL Drive untuk menyimpan foto profil anggota"
+                class="flex-1 min-w-0 px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+              <button type="button" onclick="doTestFolder('cfg-profil-foto-folder','test-profil-foto-folder')"
+                class="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fas fa-plug"></i>Test Koneksi
+              </button>
+            </div>
+            <p id="test-profil-foto-folder" class="text-[11px] mt-1"></p>
+            <p class="text-xs text-gray-400 mt-1"><i class="fas fa-info-circle mr-1"></i>Tempat penyimpanan foto profil yang diunggah anggota. Jika kosong, foto disimpan di root Drive akun script.</p>
+          </div>
+        </div>
+        <button onclick="doSimpanPengaturan()" id="btn-simpan-pengaturan"
+          class="mt-5 w-full py-3 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-save"></i>Simpan Pengaturan
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab: Loyalitas & Biaya -->
+    <div id="settab-panel-loyalitas" class="settab-panel space-y-5 hidden">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fas fa-star text-amber-500"></i>Konfigurasi Loyalitas Poin</h3>
+        <p class="text-xs text-gray-500 mb-4">Atur rasio perolehan poin dasar untuk transaksi belanja,
+          pembayaran cicilan, dan simpanan sukarela. Pengganda level berlaku otomatis di atas nilai ini, dan
+          poin kini dihitung hingga 2 angka desimal.</p>
+        <div>
+          <label for="cfg-rasio-poin" class="block text-xs font-semibold text-gray-600 mb-1.5">Rasio Perolehan Poin <span class="font-normal text-gray-400">(Rupiah per 1 poin dasar)</span></label>
+          <input type="number" id="cfg-rasio-poin" min="1000" max="10000000" step="1000" placeholder="10000"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          <p class="text-xs text-gray-400 mt-1.5">Rupiah per 1 poin pada Level 0. Min 1.000, Maks 10.000.000.
+            Contoh: 10.000 berarti setiap Rp 10.000 belanja atau simpanan sukarela = 1 poin dasar (sebelum
+            dikalikan pengganda level). Nominal di bawah kelipatan tetap mendapat poin pecahan, mis. Rp 5.000 = 0,5 poin.</p>
+        </div>
+        <button onclick="doSimpanPengaturan()" id="btn-simpan-pengaturan-poin"
+          class="mt-4 w-full py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-save"></i>Simpan Konfigurasi Poin
+        </button>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fas fa-percent text-rose-500"></i>Bracket Biaya Tarik Simpanan Sukarela</h3>
+        <p class="text-xs text-gray-500 mb-4">Atur tier biaya penarikan simpanan sukarela. Setiap tier berlaku
+          untuk nominal <b>sampai dengan (≤)</b> batas yang ditentukan. Tier paling bawah dengan batas kosong
+          berlaku untuk nominal <b>di atas</b> tier sebelumnya (tak terbatas). Biaya akhir dibulatkan ke ribuan
+          terdekat, minimal Rp 1.000.</p>
+        <div class="hidden sm:flex items-center gap-2 px-1 mb-1.5 text-[11px] font-semibold text-gray-400">
+          <span class="flex-1">Batas nominal (≤ Rp)</span>
+          <span class="w-24 text-center">Biaya (%)</span>
+          <span class="w-8"></span>
+        </div>
+        <div id="bracket-tarik-list" class="space-y-2"></div>
+        <button type="button" onclick="tambahBracketTarik()"
+          class="mt-3 w-full py-2 border border-dashed border-rose-300 text-rose-600 hover:bg-rose-50 text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2">
+          <i class="fas fa-plus"></i>Tambah Tier
+        </button>
+        <button onclick="doSimpanBracketTarik()" id="btn-simpan-bracket-tarik"
+          class="mt-3 w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-save"></i>Simpan Bracket Biaya
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab: Drive & Backup -->
+    <div id="settab-panel-drive" class="settab-panel space-y-5 hidden">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fas fa-database text-blue-500"></i>Backup &amp; Keamanan Data</h3>
+        <p class="text-xs text-gray-500 mb-4">Backup otomatis berjalan setiap Senin pukul 01.00 WIB. Anda juga dapat membuat backup manual kapan saja.</p>
+        <div>
+          <label for="cfg-backup-folder" class="block text-xs font-semibold text-gray-600 mb-1.5">ID Folder Google Drive <span class="font-normal text-gray-400">(untuk menyimpan backup)</span></label>
+          <div class="flex gap-2 mb-1">
+            <input type="text" id="cfg-backup-folder" placeholder="ID folder dari URL Drive (opsional)"
+              class="flex-1 min-w-0 px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            <button type="button" onclick="doTestFolder('cfg-backup-folder','test-backup-folder')"
+              class="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 whitespace-nowrap">
+              <i class="fas fa-plug"></i>Test Koneksi
+            </button>
+          </div>
+          <p id="test-backup-folder" class="text-[11px] mb-2"></p>
+          <p class="text-xs text-gray-400 mb-4">Jika kosong, backup disimpan di folder yang sama dengan spreadsheet.</p>
+        </div>
+        <button onclick="doBackupManual()" id="btn-backup-manual"
+          class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-cloud-upload-alt"></i>Buat Backup Sekarang
+        </button>
+        <div id="backup-result" class="hidden mt-3 bg-green-50 border border-green-200 rounded-xl p-3 text-xs text-green-700"></div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fas fa-file-contract text-emerald-500"></i>Folder Dokumen Perjanjian</h3>
+        <p class="text-xs text-gray-500 mb-4">Tentukan folder Google Drive untuk menyimpan dokumen perjanjian cicilan yang digenerate. Jika kosong, dokumen akan tersimpan di root Drive.</p>
+        <div>
+          <label for="cfg-perjanjian-folder" class="block text-xs font-semibold text-gray-600 mb-1.5">ID Folder Google Drive <span class="font-normal text-gray-400">(untuk dokumen perjanjian)</span></label>
+          <div class="flex gap-2 mb-1">
+            <input type="text" id="cfg-perjanjian-folder" placeholder="ID folder dari URL Drive"
+              class="flex-1 min-w-0 px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+            <button type="button" onclick="doTestFolder('cfg-perjanjian-folder','test-perjanjian-folder')"
+              class="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 whitespace-nowrap">
+              <i class="fas fa-plug"></i>Test Koneksi
+            </button>
+          </div>
+          <p id="test-perjanjian-folder" class="text-[11px] mb-2"></p>
+          <p class="text-xs text-gray-400 mb-3"><i class="fas fa-info-circle mr-1"></i>Buka folder di Google Drive → salin ID dari URL (bagian setelah <code>/folders/</code>). Pastikan folder bisa diakses oleh akun yang menjalankan script.</p>
+        </div>
+        <button onclick="doSimpanFolderPerjanjian()" id="btn-simpan-folder-perjanjian"
+          class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-save"></i>Simpan Folder Perjanjian
+        </button>
+        <div id="perjanjian-folder-status" class="hidden mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-700"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Sistem -->
+    <div id="settab-panel-sistem" class="settab-panel space-y-5 hidden">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fas fa-robot text-purple-500"></i>Otomatisasi &amp; Trigger</h3>
+        <p class="text-xs text-gray-500 mb-4">Aktifkan trigger otomatis untuk reminder angsuran, cek stok kritis, dan backup mingguan. Jalankan sekali setelah pertama kali setup.</p>
+        <div class="bg-purple-50 border border-purple-200 rounded-xl p-3 text-xs text-purple-700 mb-3">
+          <i class="fas fa-info-circle mr-1"></i>
+          Fungsi ini memerlukan akses GmailApp dan Drive. Pastikan sudah memberikan izin saat pertama kali menjalankan.
+        </div>
+        <button onclick="doSetupTriggers()" id="btn-setup-triggers"
+          class="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-clock"></i>Aktifkan Trigger Otomatis
+        </button>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fas fa-redo-alt text-red-500"></i>Reset Poin Tahunan (Manual)</h3>
+        <p class="text-xs text-gray-500 mb-3">Reset saldo poin seluruh anggota menjadi 0. Normalnya berjalan otomatis setiap 1 Januari pukul 00:30 WIB. Gunakan tombol ini hanya jika trigger otomatis gagal atau perlu reset susulan.</p>
+        <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 mb-4">
+          <i class="fas fa-exclamation-triangle mr-1"></i>
+          <strong>Hati-hati:</strong> Tindakan ini tidak dapat di-undo. Semua poin anggota akan dibebaskan dan saldo menjadi 0. Operasi diproteksi idempoten harian (tidak dapat dijalankan dua kali pada hari yang sama).
+        </div>
+        <button onclick="doResetPoinTahunanManual()" id="btn-reset-poin-tahunan-manual"
+          class="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-redo-alt"></i>Jalankan Reset Manual
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

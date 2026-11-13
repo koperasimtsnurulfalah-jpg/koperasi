@@ -1,0 +1,191 @@
+<!-- ── Halaman Voucher Saya (Anggota) ── -->
+<div id="section-voucher-saya" class="db-section hidden section-enter">
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
+      <h3 class="font-bold text-gray-800 text-sm"><i class="fas fa-ticket-alt text-amber-500 mr-2" aria-hidden="true"></i>Voucher Saya</h3>
+      <span id="voucher-badge-count" class="text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">0 aktif</span>
+    </div>
+    <div class="px-5 pt-3 pb-2 flex gap-2 text-xs" role="tablist">
+      <button id="tab-vc-aktif" onclick="setVoucherTab('aktif')"
+        class="vc-tab px-3 py-1.5 rounded-full font-semibold transition" role="tab">Aktif</button>
+      <button id="tab-vc-pakai" onclick="setVoucherTab('terpakai')"
+        class="vc-tab px-3 py-1.5 rounded-full font-semibold transition" role="tab">Terpakai</button>
+      <button id="tab-vc-exp" onclick="setVoucherTab('kedaluwarsa')"
+        class="vc-tab px-3 py-1.5 rounded-full font-semibold transition" role="tab">Kedaluwarsa</button>
+    </div>
+    <div id="list-voucher-saya" class="divide-y divide-gray-50">
+      <div class="px-5 py-10 text-center text-gray-400 text-sm">Belum ada voucher.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Halaman Voucher Promo (Anggota) ── -->
+<div id="section-voucher-promo" class="db-section hidden section-enter">
+  <div class="flex items-center justify-between mb-4">
+    <p class="text-xs text-gray-500"><i class="fas fa-bullhorn text-amber-500 mr-1" aria-hidden="true"></i>Promo voucher yang dapat Anda klaim sekarang.</p>
+    <button onclick="loadVoucherPromo()" class="text-xs text-primary-600 hover:underline" aria-label="Refresh promo voucher">
+      <i class="fas fa-sync-alt mr-1" aria-hidden="true"></i>Refresh
+    </button>
+  </div>
+  <div id="voucher-promo-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="col-span-full text-center py-16 text-gray-400">
+      <i class="fas fa-spinner fa-spin text-2xl block mb-3" aria-hidden="true"></i>Memuat program promo...
+    </div>
+  </div>
+</div>
+
+<!-- ── Halaman Admin Voucher ── -->
+<div id="section-admin-voucher" class="db-section hidden section-enter">
+  <div class="flex items-center justify-between mb-4 gap-3 flex-wrap">
+    <div>
+      <h3 class="font-bold text-gray-800 text-base">Manajemen Voucher</h3>
+      <p class="text-xs text-gray-400 mt-0.5">Penerbitan voucher manual &amp; pengelolaan voucher anggota.</p>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <button onclick="loadAdminVoucher()"
+        class="px-3 py-2 border border-gray-200 text-gray-600 text-xs rounded-xl hover:bg-gray-50 transition" aria-label="Refresh data voucher">
+        <i class="fas fa-sync-alt" aria-hidden="true"></i>
+      </button>
+      <button onclick="openModalTerbitkanVoucher()"
+        class="flex items-center gap-1.5 px-4 py-2 bg-primary-700 text-white text-xs font-bold rounded-xl hover:bg-primary-800 transition">
+        <i class="fas fa-plus" aria-hidden="true"></i>Terbitkan Voucher
+      </button>
+      <button onclick="openModalTerbitkanBulk()"
+        class="flex items-center gap-1.5 px-4 py-2 bg-amber-600 text-white text-xs font-bold rounded-xl hover:bg-amber-700 transition">
+        <i class="fas fa-layer-group" aria-hidden="true"></i>Terbitkan Bulk
+      </button>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-4 grid grid-cols-2 md:grid-cols-5 gap-3">
+    <div>
+      <label for="vc-filter-status" class="block text-xs font-semibold text-gray-600 mb-1">Status</label>
+      <select id="vc-filter-status" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm">
+        <option value="">Semua</option>
+        <option value="Aktif">Aktif</option>
+        <option value="Terpakai">Terpakai</option>
+        <option value="Kedaluwarsa">Kedaluwarsa</option>
+        <option value="Dibatalkan">Dibatalkan</option>
+      </select>
+    </div>
+    <div>
+      <label for="vc-filter-jenis" class="block text-xs font-semibold text-gray-600 mb-1">Jenis</label>
+      <select id="vc-filter-jenis" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm">
+        <option value="">Semua</option>
+        <option value="DISKON">DISKON</option>
+        <option value="DISKON_ANGSURAN">DISKON_ANGSURAN</option>
+      </select>
+    </div>
+    <div>
+      <label for="vc-filter-sumber" class="block text-xs font-semibold text-gray-600 mb-1">Sumber</label>
+      <select id="vc-filter-sumber" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm">
+        <option value="">Semua</option>
+        <option value="PENUKARAN_POIN">Penukaran Poin</option>
+        <option value="ADMIN_MANUAL">Pemberian Admin</option>
+        <option value="PROGRAM:">Dari Program</option>
+      </select>
+    </div>
+    <div class="md:col-span-2">
+      <label for="vc-filter-anggota" class="block text-xs font-semibold text-gray-600 mb-1">Cari Anggota</label>
+      <input id="vc-filter-anggota" type="text" placeholder="ID atau Nama anggota..."
+        class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm input-field" />
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-100">
+          <tr>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Kode</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Anggota</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tipe</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Nilai</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Sumber</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tgl Dibuat</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tgl Expired</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-admin-voucher">
+          <tr>
+            <td colspan="9" class="px-5 py-8 text-center text-gray-400 text-sm">
+              <i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>Memuat voucher...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="px-4 py-3 border-t border-gray-50 text-xs text-gray-400" id="info-admin-voucher"></div>
+  </div>
+</div>
+
+<!-- ── Halaman Admin Program Voucher ── -->
+<div id="section-admin-program-voucher" class="db-section hidden section-enter">
+  <div class="flex items-center justify-between mb-4 gap-3 flex-wrap">
+    <div>
+      <h3 class="font-bold text-gray-800 text-base">Program Promo Voucher</h3>
+      <p class="text-xs text-gray-400 mt-0.5">Definisi &amp; lifecycle program penerbitan voucher (distribusi langsung, klaim mandiri, event otomatis).</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="loadAdminProgramVoucher()" aria-label="Refresh program voucher"
+        class="px-3 py-2 border border-gray-200 text-gray-600 text-xs rounded-xl hover:bg-gray-50 transition">
+        <i class="fas fa-sync-alt" aria-hidden="true"></i>
+      </button>
+      <button onclick="openModalBuatProgramVoucher()"
+        class="flex items-center gap-1.5 px-4 py-2 bg-primary-700 text-white text-xs font-bold rounded-xl hover:bg-primary-800 transition">
+        <i class="fas fa-plus" aria-hidden="true"></i>Buat Program
+      </button>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+    <div>
+      <label for="prg-filter-status" class="block text-xs font-semibold text-gray-600 mb-1">Status</label>
+      <select id="prg-filter-status" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm">
+        <option value="">Semua</option>
+        <option value="Draft">Draft</option>
+        <option value="Aktif">Aktif</option>
+        <option value="Selesai">Selesai</option>
+        <option value="Nonaktif">Nonaktif</option>
+      </select>
+    </div>
+    <div>
+      <label for="prg-filter-mekanisme" class="block text-xs font-semibold text-gray-600 mb-1">Mekanisme</label>
+      <select id="prg-filter-mekanisme" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm">
+        <option value="">Semua</option>
+        <option value="DISTRIBUSI_LANGSUNG">Distribusi Langsung</option>
+        <option value="KLAIM_MANDIRI">Klaim Mandiri</option>
+        <option value="EVENT_OTOMATIS">Event Otomatis</option>
+      </select>
+    </div>
+    <div>
+      <label for="cari-program" class="block text-xs font-semibold text-gray-600 mb-1">Cari Program</label>
+      <input id="cari-program" type="text" placeholder="Nama atau ID program..." oninput="renderProgramVoucher()"
+        class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm input-field" />
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-100">
+          <tr>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Nama Program</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Mekanisme</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Periode</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Voucher</th>
+            <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Terbit / Kuota</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Status</th>
+            <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-admin-program">
+          <tr>
+            <td colspan="7" class="px-5 py-8 text-center text-gray-400 text-sm">
+              <i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>Memuat program...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="px-4 py-3 border-t border-gray-50 text-xs text-gray-400" id="info-admin-program"></div>
+  </div>
+</div>

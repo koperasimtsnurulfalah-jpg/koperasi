@@ -1,0 +1,40 @@
+<div id="section-admin-pengumuman" class="db-section hidden section-enter">
+  <div class="flex items-center justify-between mb-4">
+    <div>
+      <h2 class="font-bold text-gray-800">Manajemen Pengumuman</h2>
+      <p class="text-xs text-gray-400 mt-0.5">Kelola pengumuman untuk anggota dan publik</p>
+    </div>
+    <button onclick="openModalPengumuman(null)"
+      class="flex items-center gap-2 px-4 py-2.5 bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold rounded-xl transition">
+      <i class="fas fa-plus text-xs"></i>Tambah Pengumuman
+    </button>
+  </div>
+  <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+    <div class="flex-1 relative">
+      <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm z-10 pointer-events-none"></i>
+      <input type="text" id="cari-pengumuman" placeholder="Cari judul atau isi pengumuman…"
+        oninput="renderPengumumanAdmin()" aria-label="Cari pengumuman"
+        class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white" />
+    </div>
+    <div class="flex gap-2 flex-wrap">
+      <select id="filter-prioritas-pgm" onchange="renderPengumumanAdmin()" aria-label="Filter prioritas"
+        class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+        <option value="">Semua Prioritas</option>
+        <option value="MENDESAK">Mendesak</option>
+        <option value="PENTING">Penting</option>
+        <option value="BIASA">Biasa</option>
+      </select>
+      <select id="filter-audiens-pgm" onchange="renderPengumumanAdmin()" aria-label="Filter audiens"
+        class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm input-field bg-white">
+        <option value="">Semua Audiens</option>
+        <option value="SEMUA">Publik</option>
+        <option value="ANGGOTA_SAJA">Anggota saja</option>
+      </select>
+    </div>
+  </div>
+  <div id="pengumuman-stat-chips" class="flex flex-wrap gap-2 mb-4"></div>
+  <div class="text-xs text-gray-400 mb-3" id="info-pengumuman"></div>
+  <div id="list-pengumuman-admin" class="space-y-3">
+    <div class="text-center py-8 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+  </div>
+</div>
