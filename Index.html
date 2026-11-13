@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Koperasi Madrasah Nurul Falah</title>
+  <meta name="theme-color" content="#047857" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Koperasi NF" />
+  <meta name="description" content="Koperasi Madrasah Nurul Falah — Melayani kebutuhan madrasah dengan amanah." />
+  <link rel="manifest"
+    href="data:application/manifest+json,%7B%22name%22%3A%22Koperasi%20Nurul%20Falah%22%2C%22short_name%22%3A%22Koperasi%20NF%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23ffffff%22%2C%22theme_color%22%3A%22%23047857%22%7D" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          colors: {
+            primary: { DEFAULT: '#047857', 50: '#ecfdf5', 100: '#d1fae5', 200: '#a7f3d0', 500: '#10b981', 600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b' },
+            accent: { DEFAULT: '#d97706', 50: '#fffbeb', 100: '#fef3c7', 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706', 700: '#b45309' },
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <?!= include('styles') ?>
+</head>
+
+<body class="bg-gray-50">
+  <div id="toast-container"></div>
+  <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-primary-700">
+    <div class="w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin mb-4"></div>
+    <p class="text-white text-sm font-medium tracking-wide">Memuat data koperasi…</p>
+  </div>
+  <?!= include('view_landing') ?>
+  <?!= include('view_login') ?>
+  <?!= include('view_register') ?>
+  <?!= include('view_register_success') ?>
+  <?!= include('view_reset_password') ?>
+  <?!= include('view_lupa_password_otp') ?>
+  <?!= include('view_dashboard') ?>
+  <?!= include('js_core') ?>
+  <?!= include('js_auth') ?>
+  <?!= include('js_produk_transaksi') ?>
+  <?!= include('js_cicilan_simpanan') ?>
+  <?!= include('js_poin_voucher') ?>
+  <?!= include('js_laporan_analitik_admin') ?>
+  <div id="modal-konfirmasi" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div class="px-6 py-5 border-b border-gray-100">
+        <h3 class="font-bold text-gray-800 text-sm" id="konfirmasi-judul">Konfirmasi</h3>
+      </div>
+      <div class="p-5">
+        <p class="text-sm text-gray-600 mb-4" id="konfirmasi-pesan">Apakah Anda yakin?</p>
+        <div class="flex gap-3">
+          <button
+            onclick="document.getElementById('modal-konfirmasi').classList.add('hidden');document.getElementById('modal-konfirmasi').classList.remove('flex')"
+            class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+          <button id="konfirmasi-btn-ok"
+            class="flex-1 py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition">Ya,
+            Lanjutkan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-setor-simpanan" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" onclick="if(event.target===this)closeModalSetorSimpanan()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold" id="modal-setor-title">Setor Simpanan</h3>
+          <p class="text-white/70 text-xs mt-0.5" id="modal-setor-sub">—</p>
+        </div>
+        <button onclick="closeModalSetorSimpanan()" class="text-white/60 hover:text-white"><i
+            class="fas fa-times"></i></button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <input type="hidden" id="setor-id-anggota" />
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Jenis Simpanan <span
+              class="text-red-500">*</span></label>
+          <div class="grid grid-cols-3 gap-2">
+            <label
+              class="flex flex-col items-center gap-1.5 border-2 border-gray-200 rounded-xl p-2.5 cursor-pointer has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 transition">
+              <input type="radio" name="setor-jenis" value="Pokok" class="accent-primary-700 hidden" />
+              <i class="fas fa-shield-alt text-blue-500 text-lg"></i>
+              <span class="text-xs font-semibold text-gray-700">Pokok</span>
+            </label>
+            <label
+              class="flex flex-col items-center gap-1.5 border-2 border-gray-200 rounded-xl p-2.5 cursor-pointer has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 transition">
+              <input type="radio" name="setor-jenis" value="Wajib" class="accent-primary-700 hidden" />
+              <i class="fas fa-calendar-check text-green-500 text-lg"></i>
+              <span class="text-xs font-semibold text-gray-700">Wajib</span>
+            </label>
+            <label
+              class="flex flex-col items-center gap-1.5 border-2 border-gray-200 rounded-xl p-2.5 cursor-pointer has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 transition">
+              <input type="radio" name="setor-jenis" value="Sukarela" class="accent-primary-700 hidden" />
+              <i class="fas fa-piggy-bank text-amber-500 text-lg"></i>
+              <span class="text-xs font-semibold text-gray-700">Sukarela</span>
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Jumlah (Rp) <span
+              class="text-red-500">*</span></label>
+          <input type="number" id="setor-jumlah" min="1000" placeholder="Contoh: 50000"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Keterangan <span
+              class="text-gray-400 font-normal">(opsional)</span></label>
+          <input type="text" id="setor-keterangan" placeholder="Contoh: Simpanan wajib bulan Mei 2026"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
+          <i class="fas fa-info-circle mr-1"></i>
+          Simpanan Pokok hanya dapat disetorkan sekali. Simpanan Wajib adalah cicilan bulanan. Simpanan Sukarela dapat
+          ditarik kapan saja.
+        </div>
+        <div class="flex gap-3">
+          <button onclick="closeModalSetorSimpanan()"
+            class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+          <button id="btn-simpan-setor" onclick="doSetorSimpanan()"
+            class="flex-1 py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"><i
+              class="fas fa-save"></i>Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-tarik-simpanan" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" onclick="if(event.target===this)closeModalTarikSimpanan()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div class="bg-amber-500 px-6 py-4 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold">Tarik Simpanan Sukarela</h3>
+          <p class="text-white/80 text-xs mt-0.5" id="tarik-sub">Saldo sukarela: Rp 0</p>
+        </div>
+        <button onclick="closeModalTarikSimpanan()" class="text-white/60 hover:text-white"><i
+            class="fas fa-times"></i></button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <input type="hidden" id="tarik-id-anggota" />
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Jumlah Penarikan (Rp) <span
+              class="text-red-500">*</span></label>
+          <input type="number" id="tarik-jumlah" min="1000" step="1000" placeholder="Kelipatan Rp 1.000"
+            oninput="hitungRingkasanTarik()"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          <button type="button" onclick="isiTarikMaks()"
+            class="mt-1.5 text-xs font-semibold text-amber-600 hover:underline"><i class="fas fa-coins mr-1"></i>Gunakan
+            saldo maksimal</button>
+        </div>
+        <div id="tarik-ringkasan" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-gray-500">Nominal ditarik</span><span
+              class="font-semibold text-gray-700" id="tarik-r-nominal">Rp 0</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">Biaya tarik (<span
+                id="tarik-r-tarif">0%</span>)</span><span class="font-semibold text-red-600" id="tarik-r-biaya">- Rp
+              0</span></div>
+          <div class="flex justify-between border-t border-amber-200 pt-1 mt-1"><span
+              class="text-gray-600 font-semibold">Dana diterima</span><span class="font-extrabold text-green-700"
+              id="tarik-r-diterima">Rp 0</span></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Keterangan <span
+              class="text-gray-400 font-normal">(opsional)</span></label>
+          <input type="text" id="tarik-keterangan" placeholder="Alasan penarikan..."
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700">
+          <i class="fas fa-exclamation-triangle mr-1"></i>Hanya simpanan sukarela yang dapat ditarik. Nominal minimal Rp
+          1.000 dan kelipatan Rp 1.000. Dikenakan biaya tarik berjenjang sesuai nominal (dibulatkan ke ribuan terdekat,
+          minimal Rp 1.000) yang langsung mengurangi dana diterima.
+        </div>
+        <div class="flex gap-3">
+          <button onclick="closeModalTarikSimpanan()"
+            class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+          <button id="btn-konfirmasi-tarik" onclick="doTarikSimpanan()"
+            class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"><i
+              class="fas fa-arrow-down"></i>Tarik</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-riwayat-simpanan" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" onclick="if(event.target===this)closeModalRiwayatSimpanan()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[88vh] flex flex-col">
+      <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+        <div>
+          <h3 class="font-bold">Riwayat Simpanan</h3>
+          <p class="text-white/60 text-xs mt-0.5" id="riwayat-simp-nama">—</p>
+        </div>
+        <button onclick="closeModalRiwayatSimpanan()" class="text-white/60 hover:text-white"><i
+            class="fas fa-times"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1">
+        <div id="list-riwayat-simpanan" class="space-y-2">
+          <div class="text-center py-8 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-kartu-anggota" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-3 sm:p-4"
+    onclick="if(event.target===this)closeModalKartuAnggota()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col"
+      style="max-height:calc(100dvh - 24px)">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 no-print flex-shrink-0">
+        <h3 class="font-bold text-gray-800">Kartu Anggota Digital</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="downloadKartuAnggota()" id="btn-download-kartu"
+            class="flex items-center gap-1.5 px-3 py-1.5 bg-primary-700 text-white text-xs font-semibold rounded-lg hover:bg-primary-800 transition"><i
+              class="fas fa-download"></i>Unduh PNG</button>
+          <button onclick="closeModalKartuAnggota()" class="text-gray-400 hover:text-gray-600"><i
+              class="fas fa-times"></i></button>
+        </div>
+      </div>
+      <div class="p-6 overflow-y-auto flex-1" id="print-kartu-wrapper">
+        <div class="kartu-anggota mx-auto" id="kartu-anggota-el">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden" id="kartu-logo-wrap">
+              <i class="fas fa-mosque text-white text-lg" id="kartu-logo-icon"></i>
+            </div>
+            <div>
+              <p class="font-extrabold text-white text-sm leading-tight" id="kartu-nama-koperasi">Koperasi Madrasah
+                Nurul Falah</p>
+              <p class="text-white/60 text-xs">Musi Rawas
+            </div>
+          </div>
+          <div class="w-full h-px bg-white/20 mb-4"></div>
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div class="flex-1 min-w-0">
+              <div id="kartu-avatar-wrap" class="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center mb-2 overflow-hidden">
+                <span class="text-white font-extrabold text-xl" id="kartu-avatar">A</span>
+              </div>
+              <p class="font-extrabold text-white text-base leading-tight" id="kartu-nama">—</p>
+              <p class="text-white/70 text-xs mt-0.5" id="kartu-role-kelas">—</p>
+              <p class="font-mono text-white/90 text-sm font-bold mt-2 tracking-widest" id="kartu-id">—</p>
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                <span class="text-white/70 text-xs" id="kartu-sejak">—</span>
+              </div>
+            </div>
+            <div class="kartu-qr flex-shrink-0">
+              <img id="kartu-qr-img" src="" alt="QR Code" class="w-full h-full object-contain" />
+            </div>
+          </div>
+          <div class="w-full h-px bg-white/20 mb-3"></div>
+          <p class="text-white/50 text-xs text-center">Kartu Anggota Digital · Scan QR untuk verifikasi</p>
+        </div>
+      </div>
+      <p class="text-center text-xs text-gray-400 pb-4 no-print flex-shrink-0">Klik <strong>Unduh PNG</strong> untuk menyimpan kartu
+        sebagai gambar.</p>
+    </div>
+  </div>
+  <!-- BUG FIX #1: ID diganti dari 'modal-tukar-poin' (bentrok dengan modal member
+       di view_dash_modals.html) menjadi 'modal-tukar-poin-admin'. Semua referensi
+       JS di js_poin_voucher.html (openModalTukarPoin, closeModalTukarPoin, doTukarPoin)
+       juga ikut diperbarui agar admin modal dan member modal tidak saling menimpa. -->
+  <div id="modal-tukar-poin-admin" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" onclick="if(event.target===this)closeModalTukarPoin()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-4 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold">Tukar Poin</h3>
+          <p class="text-white/70 text-xs mt-0.5" id="tukar-poin-sub">—</p>
+        </div>
+        <button onclick="closeModalTukarPoin()" class="text-white/60 hover:text-white" aria-label="Tutup modal"><i
+            class="fas fa-times"></i></button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <input type="hidden" id="tukar-id-anggota" />
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-2">Pilih Reward <span
+              class="text-red-500">*</span></label>
+          <div class="space-y-2" id="reward-options">
+            <div class="px-4 py-6 text-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat
+              katalog...</div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Catatan Admin <span
+              class="text-gray-400 font-normal">(opsional)</span></label>
+          <input type="text" id="tukar-catatan" placeholder="Keterangan penukaran…"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field"
+            aria-label="Catatan penukaran poin" />
+        </div>
+        <div class="flex gap-3">
+          <button onclick="closeModalTukarPoin()"
+            class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+          <button id="btn-konfirmasi-tukar" onclick="doTukarPoin()"
+            class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"><i
+              class="fas fa-gift"></i>Tukar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-riwayat-poin" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" onclick="if(event.target===this)closeModalRiwayatPoin()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[88vh] flex flex-col">
+      <div class="bg-amber-500 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+        <div>
+          <h3 class="font-bold">Riwayat Poin</h3>
+          <p class="text-white/70 text-xs mt-0.5" id="riwayat-poin-nama">—</p>
+        </div>
+        <button onclick="closeModalRiwayatPoin()" class="text-white/60 hover:text-white" aria-label="Tutup"><i
+            class="fas fa-times"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1">
+        <div id="list-riwayat-poin" class="space-y-2">
+          <div class="text-center py-8 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-tambah-admin" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold">Tambah Pengguna Admin</h3>
+          <p class="text-white/70 text-xs mt-0.5">Buat akun dengan role staff koperasi</p>
+        </div>
+        <button onclick="closeModal('modal-tambah-admin')" class="text-white/60 hover:text-white"><i
+            class="fas fa-times"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div><label class="block text-xs font-semibold text-gray-600 mb-1.5">Nama Lengkap <span
+              class="text-red-500">*</span></label>
+          <input type="text" id="adm-new-nama" placeholder="Nama lengkap"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div><label class="block text-xs font-semibold text-gray-600 mb-1.5">Email <span
+              class="text-red-500">*</span></label>
+          <input type="email" id="adm-new-email" placeholder="email@nurulfalah.sch.id"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div><label class="block text-xs font-semibold text-gray-600 mb-1.5">No. HP</label>
+          <input type="tel" id="adm-new-nohp" placeholder="08xxxxxxxxxx"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div><label class="block text-xs font-semibold text-gray-600 mb-1.5">Role <span
+              class="text-red-500">*</span></label>
+          <select id="adm-new-role" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+            <option value="Operator">Operator — Proses transaksi + lihat stok</option>
+            <option value="Bendahara">Bendahara — Kelola keuangan + laporan</option>
+            <option value="Admin">Admin — Semua fitur kecuali pengaturan sistem</option>
+            <option value="Super_Admin">Super Admin — Akses penuh</option>
+          </select>
+        </div>
+        <div><label class="block text-xs font-semibold text-gray-600 mb-1.5">Password Sementara <span
+              class="text-red-500">*</span></label>
+          <input type="password" id="adm-new-pw" placeholder="Min. 6 karakter"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div class="flex gap-3">
+          <button onclick="closeModal('modal-tambah-admin')"
+            class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+          <button id="btn-simpan-admin-baru" onclick="doTambahAdminBaru()"
+            class="flex-1 py-2.5 bg-primary-700 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"><i
+              class="fas fa-user-plus"></i>Tambah</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-katalog-tukar-poin" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" onclick="if(event.target===this)closeModalKatalog()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-primary-700 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
+        <div>
+          <h3 class="font-bold" id="modal-katalog-title">Tambah Item Katalog</h3>
+          <p class="text-white/70 text-xs mt-0.5">Atur item yang dapat ditukar anggota dengan poin loyalitas.</p>
+        </div>
+        <button onclick="closeModalKatalog()" class="text-white/60 hover:text-white" aria-label="Tutup"><i
+            class="fas fa-times"></i></button>
+      </div>
+      <div class="p-5 space-y-3.5 overflow-y-auto flex-1">
+        <input type="hidden" id="kat-id" />
+        <input type="hidden" id="kat-status" value="Aktif" />
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5" for="kat-nama">Nama Item <span
+              class="text-red-500">*</span></label>
+          <input type="text" id="kat-nama" maxlength="100" placeholder="Contoh: Voucher Diskon Belanja Rp 25.000"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">Jenis Penukaran <span
+              class="text-red-500">*</span></label>
+          <div class="grid grid-cols-3 gap-2">
+            <label
+              class="flex flex-col items-center gap-1.5 border-2 border-gray-200 rounded-xl p-2.5 cursor-pointer has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 transition">
+              <input type="radio" name="kat-jenis" value="DISKON_PEMBELIAN" class="accent-primary-700 hidden" />
+              <i class="fas fa-tag text-blue-500 text-lg"></i>
+              <span class="text-xs font-semibold text-gray-700 text-center leading-tight">Diskon<br />Pembelian</span>
+            </label>
+            <label
+              class="flex flex-col items-center gap-1.5 border-2 border-gray-200 rounded-xl p-2.5 cursor-pointer has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 transition">
+              <input type="radio" name="kat-jenis" value="DISKON_ANGSURAN" class="accent-primary-700 hidden" />
+              <i class="fas fa-receipt text-purple-500 text-lg"></i>
+              <span class="text-xs font-semibold text-gray-700 text-center leading-tight">Diskon<br />Angsuran</span>
+            </label>
+            <label
+              class="flex flex-col items-center gap-1.5 border-2 border-gray-200 rounded-xl p-2.5 cursor-pointer has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 transition">
+              <input type="radio" name="kat-jenis" value="SALDO_SUKARELA" class="accent-primary-700 hidden" />
+              <i class="fas fa-piggy-bank text-green-500 text-lg"></i>
+              <span class="text-xs font-semibold text-gray-700 text-center leading-tight">Saldo<br />Sukarela</span>
+            </label>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1.5" for="kat-poin">Poin Dibutuhkan <span
+                class="text-red-500">*</span></label>
+            <input type="number" id="kat-poin" min="1" max="1000000" step="1" placeholder="Contoh: 100"
+              class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1.5" for="kat-nilai">Nilai (Rp) <span
+                class="text-red-500">*</span></label>
+            <input type="number" id="kat-nilai" min="0.01" max="999999999.99" step="0.01" placeholder="Contoh: 25000"
+              class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+          </div>
+        </div>
+        <div id="kat-masa-wrap">
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5" for="kat-masa" id="kat-masa-label">Masa
+            Berlaku (hari) <span class="text-red-500">*</span></label>
+          <input type="number" id="kat-masa" min="1" max="3650" step="1" placeholder="Contoh: 30"
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-gray-600" for="kat-sk">Syarat &amp; Ketentuan <span
+                class="text-gray-400 font-normal">(opsional)</span></label>
+            <span id="kat-sk-counter" class="text-xs text-gray-400">0/1000</span>
+          </div>
+          <textarea id="kat-sk" rows="4" maxlength="1000"
+            placeholder="Contoh: Berlaku untuk pembelian min. Rp 50.000. Tidak dapat digabung dengan promo lain."
+            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm input-field resize-none"></textarea>
+          <p class="text-xs text-gray-400 mt-1"><i class="fas fa-info-circle mr-1"></i>Teks ini akan disnapshot ke
+            voucher saat penukaran terjadi.</p>
+        </div>
+        <div id="kat-sk-terstruktur-wrap">
+          <label class="block text-xs font-semibold text-gray-600 mb-2"><i
+              class="fas fa-gavel mr-1 text-gray-400"></i>Syarat Penggunaan Voucher <span
+              class="text-gray-400 font-normal">(opsional)</span></label>
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1" for="kat-min-belanja">Minimal Belanja</label>
+              <div class="flex items-center gap-1">
+                <span class="text-xs text-gray-500 font-semibold">Rp</span>
+                <input type="number" id="kat-min-belanja" min="0" max="999999999" step="1000" value="0" placeholder="0"
+                  class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm input-field" />
+              </div>
+              <p class="text-xs text-gray-400 mt-0.5">0 = tanpa batas minimal. Maks Rp 999.999.999.</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Kategori Berlaku</label>
+              <div class="flex flex-wrap gap-1.5" id="kat-kategori-chips">
+                <span class="kat-chip active" data-kat="SEMUA">Semua Kategori</span>
+              </div>
+              <input type="hidden" id="kat-kategori-berlaku" value="SEMUA" />
+              <p class="text-xs text-gray-400 mt-0.5">Pilih kategori produk yang berlaku. "Semua" = tanpa batasan.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 pb-5 flex gap-3 flex-shrink-0">
+        <button onclick="closeModalKatalog()"
+          class="flex-1 py-2.5 border border-gray-200 text-gray-600 text-sm font-semibold rounded-xl hover:bg-gray-50 transition">Batal</button>
+        <button id="btn-simpan-katalog" onclick="simpanItemKatalog()"
+          class="flex-1 py-2.5 bg-primary-700 hover:bg-primary-800 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"><i
+            class="fas fa-save"></i>Simpan</button>
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

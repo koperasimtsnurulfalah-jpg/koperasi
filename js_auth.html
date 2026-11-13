@@ -1,0 +1,1044 @@
+<script>
+    // Force logout setelah 1 jam (3600000 ms)
+    var SESSION_TIMEOUT = 3600000; // 1 jam
+    var sessionTimer = null;
+    var sessionStartTime = null;
+
+    // Inisialisasi logo koperasi saat halaman auth dimuat
+    function initAuthLogo() {
+        if (typeof applyLogoKoperasi === 'function') {
+            // Cek logo yang tersimpan di localStorage atau gunakan default kosong
+            var logoUrl = localStorage.getItem('kop_logo') || '';
+            applyLogoKoperasi(logoUrl);
+            
+            // Jika belum ada logo di localStorage, ambil dari server
+            if (!logoUrl && typeof loadLandingData === 'function') {
+                // Simpan referensi ke fungsi applyLogoKoperasi asli
+                var origApplyLogo = applyLogoKoperasi;
+                // Override applyLogoKoperasi untuk menyimpan logo ke localStorage
+                applyLogoKoperasi = function(url) {
+                    if (url) {
+                        try { localStorage.setItem('kop_logo', url); } catch (e) {}
+                    }
+                    origApplyLogo(url);
+                };
+                loadLandingData();
+            }
+        }
+    }
+    
+    // Terapkan logo koperasi ke semua placeholder ikon masjid (dipinjam dari js_produk_transaksi)
+    function applyLogoKoperasi(url) {
+        var targets = [
+            // [wrapId, iconId]
+            ['login-logo-wrap',       'login-logo-icon'],
+            ['register-logo-wrap',    'register-logo-icon'],
+            ['reset-pw-logo-wrap',    'reset-pw-logo-icon'],
+            ['otp-logo-wrap',         'otp-logo-icon'],
+            ['reg-success-logo-wrap', 'reg-success-logo-icon'],
+        ];
+        targets.forEach(function (t) {
+            var wrap = document.getElementById(t[0]);
+            var icon = document.getElementById(t[1]);
+            if (!wrap) return;
+            if (url) {
+                // Hapus ikon jika ada, lalu pasang gambar
+                if (icon) icon.style.display = 'none';
+                var existImg = wrap.querySelector('img.logo-kop-img');
+                if (!existImg) {
+                    var img = document.createElement('img');
+                    img.className = 'logo-kop-img w-full h-full object-cover';
+                    img.alt = 'Logo Koperasi';
+                    img.onerror = function () { this.style.display = 'none'; if (icon) icon.style.display = ''; };
+                    wrap.appendChild(img);
+                    existImg = img;
+                }
+                existImg.src = url;
+                existImg.style.display = '';
+            } else {
+                // Kembalikan ikon masjid
+                var existImg2 = wrap.querySelector('img.logo-kop-img');
+                if (existImg2) existImg2.style.display = 'none';
+                if (icon) icon.style.display = '';
+            }
+        });
+    }
+
+    function startSessionTimeout() {
+      sessionStartTime = Date.now();
+      if (sessionTimer) clearTimeout(sessionTimer);
+      sessionTimer = setTimeout(function() {
+        forceLogout('Sesi login Anda telah berakhir. Silakan login kembali.');
+      }, SESSION_TIMEOUT);
+    }
+
+    function forceLogout(reason) {
+      reason = reason || 'Sesi login Anda telah berakhir.';
+      // Hapus timer session
+      if (sessionTimer) clearTimeout(sessionTimer);
+      sessionTimer = null;
+      sessionStartTime = null;
+      // Bersihkan data aplikasi
+      if (APP.notifInterval) clearInterval(APP.notifInterval);
+      APP.notifInterval = null;
+      try { localStorage.removeItem('kop_keranjang'); } catch (e) { }
+      APP.token = null;
+      APP.user = null;
+      APP.keranjang = [];
+      if (APP.chartOmzet) { APP.chartOmzet.destroy(); APP.chartOmzet = null; }
+      if (APP.chartCicilan) { APP.chartCicilan.destroy(); APP.chartCicilan = null; }
+      if (reason) showToast(reason, 'warning');
+      showView('view-login');
+    }
+
+    function doLogin() {
+      var email = (document.getElementById('login-email').value || '').trim();
+      var pw = (document.getElementById('login-password').value || '').trim();
+      if (!email || !pw) { showToast('Email dan password wajib diisi.', 'error'); return; }
+      setLoading('btn-login', true, 'Masuk…', '<i class="fas fa-sign-in-alt"></i> Masuk');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-login', false, '', '<i class="fas fa-sign-in-alt"></i> Masuk');
+          if (!res.success) { showToast(res.message, 'error', 5000); return; }
+          APP.token = res.token;
+          APP.user = res.user;
+          // Mulai timer session setelah login berhasil
+          startSessionTimeout();
+          document.getElementById('login-email').value = '';
+          document.getElementById('login-password').value = '';
+          muatKeranjang_();
+          initDashboard();
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-login', false, '', '<i class="fas fa-sign-in-alt"></i> Masuk');
+          showToast('Gagal: ' + e.message, 'error');
+        })
+        .login(email, pw);
+    }
+    function doLogout() {
+      // Hapus timer session sebelum logout
+      if (sessionTimer) clearTimeout(sessionTimer);
+      sessionTimer = null;
+      sessionStartTime = null;
+      
+      Swal.fire({ title: 'Keluar?', text: 'Sesi Anda akan diakhiri.', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Keluar', cancelButtonText: 'Batal', confirmButtonColor: '#047857' })
+        .then(function (r) {
+          if (!r.isConfirmed) return;
+          if (APP.token) google.script.run.logout(APP.token);
+          if (APP.notifInterval) clearInterval(APP.notifInterval);
+          try { localStorage.removeItem('kop_keranjang'); } catch (e) { }
+          APP.token = null; APP.user = null; APP.keranjang = [];
+          if (APP.chartOmzet) { APP.chartOmzet.destroy(); APP.chartOmzet = null; }
+          if (APP.chartCicilan) { APP.chartCicilan.destroy(); APP.chartCicilan = null; }
+          showToast('Anda telah berhasil keluar.', 'success');
+          showView('view-login');
+        });
+    }
+    function doRegister() {
+      var nama = (document.getElementById('reg-nama').value || '').trim();
+      var email = (document.getElementById('reg-email').value || '').trim().toLowerCase();
+      var pw = (document.getElementById('reg-password').value || '').trim();
+      var conf = (document.getElementById('reg-konfirmasi').value || '').trim();
+      var nohp = (document.getElementById('reg-nohp').value || '').trim();
+      var role = (document.getElementById('reg-role').value || '').trim();
+      var kelas = (document.getElementById('reg-kelas').value || '').trim();
+      if (!nama) { showToast('Nama lengkap wajib diisi.', 'error'); return; }
+      if (!email) { showToast('Email wajib diisi.', 'error'); return; }
+      if (!REG_OTP.verified || !REG_OTP.verifiedToken || REG_OTP.email !== email) {
+        showToast('Verifikasi email Anda terlebih dahulu sebelum mendaftar.', 'error');
+        return;
+      }
+      if (!role) { showToast('Role wajib dipilih.', 'error'); return; }
+      if (!nohp) { showToast('Nomor HP wajib diisi.', 'error'); return; }
+      // Validasi kelas/jabatan wajib untuk role tertentu
+      if ((role === 'Siswa' || role === 'Guru' || role === 'Ortu_Wali') && !kelas) {
+        showToast('Kelas / Jabatan wajib diisi untuk ' + (role === 'Siswa' ? 'Siswa' : role === 'Guru' ? 'Guru/Staff' : 'Orang Tua/Wali') + '.', 'error');
+        return;
+      }
+      if (!pw) { showToast('Password wajib diisi.', 'error'); return; }
+      if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'error'); return; }
+      
+      // Validasi kekuatan password harus "Kuat" (skor = 3)
+      var skorPassword = cekKekuatanPassword();
+      if (skorPassword < 3) {
+        showToast('Password harus kuat! Gunakan minimal 10 karakter dengan kombinasi huruf besar, huruf kecil, angka, dan karakter khusus.', 'error', 6000);
+        return;
+      }
+      
+      // Validasi tambahan password
+      var validasiPw = validasiPasswordLanjutan(pw, nama);
+      if (validasiPw.length > 0) {
+        showToast(validasiPw[0], 'error', 5000);
+        return;
+      }
+      
+      if (pw !== conf) { showToast('Konfirmasi password tidak cocok.', 'error'); return; }
+      setLoading('btn-register', true, 'Mendaftar…', '<i class="fas fa-user-plus"></i> Daftar Sekarang');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-register', false, '', '<i class="fas fa-user-plus"></i> Daftar Sekarang');
+          if (!res.success) { showToast(res.message, 'error', 5000); return; }
+          document.getElementById('reg-nama').value = '';
+          document.getElementById('reg-email').value = '';
+          document.getElementById('reg-password').value = '';
+          document.getElementById('reg-konfirmasi').value = '';
+          document.getElementById('reg-nohp').value = '';
+          document.getElementById('reg-kelas').value = '';
+          if (typeof resetRegOtp === 'function') resetRegOtp();
+          if (res.pending) {
+            var waNum = '6281234567890';
+            document.getElementById('reg-success-content').innerHTML =
+              '<p>Akun Anda telah terdaftar sebagai <strong>' + escHtml(role) + '</strong>.</p>' +
+              '<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mt-3 text-left">' +
+              '<p class="font-bold text-amber-800 text-xs mb-1"> Menunggu Verifikasi Admin</p>' +
+              '<p class="text-amber-700 text-xs">Akun Anda sedang diverifikasi admin koperasi. Proses biasanya 1–2 hari kerja. Anda akan dikirim email konfirmasi setelah akun diaktifkan.</p></div>';
+            document.getElementById('wa-link-success').href = 'https://wa.me/' + waNum + '?text=' + encodeURIComponent('Assalamualaikum, saya baru saja mendaftar di Koperasi NF dengan nama ' + nama + ' dan email ' + email + '. Mohon segera diaktifkan akun saya. Terima kasih.');
+            showView('view-register-success');
+          } else {
+            APP.token = res.token;
+            APP.user = res.user;
+            // Mulai timer session setelah registrasi berhasil
+            startSessionTimeout();
+            showToast('Pendaftaran berhasil! Selamat datang, ' + res.user.nama + '!', 'success', 4000);
+            initDashboard();
+          }
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-register', false, '', '<i class="fas fa-user-plus"></i> Daftar Sekarang');
+          showToast('Gagal daftar: ' + e.message, 'error');
+        })
+        .daftarAnggota({ nama_lengkap: nama, email: email, password: pw, no_hp: nohp, role: role, kelas_jabatan: kelas, otp_verified_token: REG_OTP.verifiedToken });
+    }
+    var REG_OTP = { email: '', verifiedToken: '', verified: false, sent: false, interval: null, seconds: 0 };
+    function _regEmailValid(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+    function _setRegisterEnabled(on) {
+      var btn = document.getElementById('btn-register');
+      if (btn) btn.disabled = !on;
+    }
+    function onRegEmailInput() {
+      var email = (document.getElementById('reg-email').value || '').trim().toLowerCase();
+      if (REG_OTP.verified && email !== REG_OTP.email) resetRegOtp();
+      var btn = document.getElementById('btn-kirim-otp-reg');
+      if (btn) btn.disabled = !_regEmailValid(email) || REG_OTP.verified;
+      validasiRegister();
+    }
+    function resetRegOtp() {
+      REG_OTP.email = ''; REG_OTP.verifiedToken = ''; REG_OTP.verified = false; REG_OTP.sent = false;
+      if (REG_OTP.interval) { clearInterval(REG_OTP.interval); REG_OTP.interval = null; }
+      var emailInp = document.getElementById('reg-email'); if (emailInp) emailInp.readOnly = false;
+      var box = document.getElementById('reg-otp-box'); if (box) box.classList.add('hidden');
+      var ver = document.getElementById('reg-email-verified'); if (ver) ver.classList.add('hidden');
+      var kode = document.getElementById('reg-otp-kode'); if (kode) kode.value = '';
+      var err = document.getElementById('reg-otp-error'); if (err) { err.classList.add('hidden'); err.textContent = ''; }
+      var timer = document.getElementById('reg-otp-timer'); if (timer) timer.textContent = '';
+      var sendBtn = document.getElementById('btn-kirim-otp-reg');
+      if (sendBtn) sendBtn.disabled = !_regEmailValid(((emailInp && emailInp.value) || '').trim().toLowerCase());
+      _setRegisterEnabled(false);
+    }
+    function ubahEmailRegistrasi() {
+      resetRegOtp();
+      var emailInp = document.getElementById('reg-email'); if (emailInp) emailInp.focus();
+    }
+    function _startRegCountdown(seconds) {
+      if (REG_OTP.interval) { clearInterval(REG_OTP.interval); REG_OTP.interval = null; }
+      REG_OTP.seconds = seconds || 300;
+      var resend = document.getElementById('btn-resend-otp-reg');
+      var timer = document.getElementById('reg-otp-timer');
+      function paint() {
+        var m = Math.floor(REG_OTP.seconds / 60), s = REG_OTP.seconds % 60;
+        if (timer) timer.textContent = '(' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + ')';
+      }
+      if (resend) { resend.disabled = true; resend.className = 'text-xs font-semibold text-gray-400 cursor-not-allowed'; }
+      paint();
+      REG_OTP.interval = setInterval(function () {
+        REG_OTP.seconds--;
+        paint();
+        if (REG_OTP.seconds <= 0) {
+          clearInterval(REG_OTP.interval); REG_OTP.interval = null;
+          if (timer) timer.textContent = '';
+          if (resend) { resend.disabled = false; resend.className = 'text-xs font-semibold text-primary-700 hover:text-primary-800 cursor-pointer'; }
+        }
+      }, 1000);
+    }
+    function kirimOtpRegistrasi() {
+      var email = (document.getElementById('reg-email').value || '').trim().toLowerCase();
+      if (!_regEmailValid(email)) { showToast('Masukkan email yang valid terlebih dahulu.', 'error'); return; }
+      setLoading('btn-kirim-otp-reg', true, '…', '<i class="fas fa-paper-plane mr-1"></i>Verifikasi');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-kirim-otp-reg', false, '', '<i class="fas fa-paper-plane mr-1"></i>Verifikasi');
+          if (!res.success) { showToast(res.message, 'error', 5000); document.getElementById('btn-kirim-otp-reg').disabled = false; return; }
+          REG_OTP.email = email; REG_OTP.sent = true; REG_OTP.verified = false; REG_OTP.verifiedToken = '';
+          var emailInp = document.getElementById('reg-email'); if (emailInp) emailInp.readOnly = true;
+          document.getElementById('btn-kirim-otp-reg').disabled = true;
+          document.getElementById('reg-email-verified').classList.add('hidden');
+          document.getElementById('reg-otp-box').classList.remove('hidden');
+          var kode = document.getElementById('reg-otp-kode'); if (kode) { kode.value = ''; kode.focus(); }
+          var err = document.getElementById('reg-otp-error'); if (err) { err.classList.add('hidden'); err.textContent = ''; }
+          _startRegCountdown(300);
+          showToast('Kode verifikasi telah dikirim ke email Anda.', 'success');
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-kirim-otp-reg', false, '', '<i class="fas fa-paper-plane mr-1"></i>Verifikasi');
+          showToast('Gagal mengirim kode: ' + e.message, 'error');
+        })
+        .kirimOtpPendaftaran(email);
+    }
+    function resendOtpRegistrasi() {
+      if (!REG_OTP.email) return;
+      var resend = document.getElementById('btn-resend-otp-reg');
+      if (resend && resend.disabled) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) {
+            showToast(res.message, (res.message && res.message.indexOf('Terlalu banyak') !== -1) ? 'warning' : 'error', 5000);
+            return;
+          }
+          _startRegCountdown(300);
+          showToast('Kode verifikasi baru telah dikirim.', 'success');
+        })
+        .withFailureHandler(function () { showToast('Gagal mengirim ulang kode. Silakan coba lagi.', 'error'); })
+        .kirimOtpPendaftaran(REG_OTP.email);
+    }
+    function verifikasiOtpRegistrasi() {
+      var kode = (document.getElementById('reg-otp-kode').value || '').trim();
+      var err = document.getElementById('reg-otp-error');
+      if (err) { err.classList.add('hidden'); err.textContent = ''; }
+      if (!/^\d{6}$/.test(kode)) {
+        if (err) { err.textContent = 'Kode OTP harus 6 digit angka.'; err.classList.remove('hidden'); }
+        return;
+      }
+      setLoading('btn-verif-otp-reg', true, '…', 'Verifikasi');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-verif-otp-reg', false, '', 'Verifikasi');
+          if (!res.success) {
+            if (err) { err.textContent = res.message || 'Kode OTP tidak valid.'; err.classList.remove('hidden'); }
+            if (res.sisaPercobaan === 0) { showToast('Percobaan habis. Silakan minta kode baru.', 'error', 5000); }
+            return;
+          }
+          REG_OTP.verified = true; REG_OTP.verifiedToken = res.verifiedToken;
+          if (REG_OTP.interval) { clearInterval(REG_OTP.interval); REG_OTP.interval = null; }
+          document.getElementById('reg-otp-box').classList.add('hidden');
+          document.getElementById('reg-email-verified').classList.remove('hidden');
+          _setRegisterEnabled(true);
+          showToast('Email berhasil diverifikasi.', 'success');
+        })
+        .withFailureHandler(function () {
+          setLoading('btn-verif-otp-reg', false, '', 'Verifikasi');
+          if (err) { err.textContent = 'Terjadi kesalahan. Silakan coba lagi.'; err.classList.remove('hidden'); }
+        })
+        .verifikasiOtpPendaftaran(REG_OTP.email, kode);
+    }
+    function validasiRegister() {
+      var pw = (document.getElementById('reg-password').value || '');
+      var conf = (document.getElementById('reg-konfirmasi').value || '');
+      var hint = document.getElementById('reg-match-hint');
+      if (conf && pw !== conf) {
+        hint.textContent = '✗ Password tidak cocok'; hint.className = 'text-xs mt-1 text-red-500';
+      } else if (conf && pw === conf) {
+        hint.textContent = '✓ Password cocok'; hint.className = 'text-xs mt-1 text-green-600';
+      } else { hint.textContent = ''; }
+    }
+    function cekKekuatanPassword() {
+      var pw = document.getElementById('reg-password').value || '';
+      var bars = ['pw-bar-1', 'pw-bar-2', 'pw-bar-3'];
+      var skor = 0;
+      
+      // Update password requirements checklist
+      updatePasswordRequirements(pw);
+      
+      // Logika kekuatan password yang lebih akurat
+      if (pw.length >= 6) skor++;  // Minimal 6 karakter
+      if (pw.length >= 8 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw)) skor++;  // 8+ karakter dengan campuran huruf besar/kecil dan angka
+      if (pw.length >= 10 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw) && /[^a-zA-Z0-9]/.test(pw)) skor++;  // 10+ karakter dengan karakter khusus
+      var colors = ['#ef4444', '#f59e0b', '#10b981'];
+      var labels = ['Lemah', 'Sedang', 'Kuat'];
+      // Update bar
+      for (var i = 0; i < 3; i++) {
+        var el = document.getElementById(bars[i]);
+        if (el) {
+          el.style.background = i < skor ? colors[skor - 1] : '#e5e7eb';
+        }
+      }
+      // Update strength text
+      var textEl = document.getElementById('pw-strength-text');
+      if (textEl) {
+        if (pw) {
+          textEl.textContent = 'Kekuatan: ' + labels[skor - 1] || '';
+          textEl.style.color = skor > 0 ? colors[skor - 1] : '#6b7280';
+        } else {
+          textEl.textContent = '';
+        }
+      }
+      // Mengembalikan skor untuk validasi
+      return skor;
+    }
+    function updatePasswordRequirements(pw) {
+      var requirements = {
+        length: pw.length >= 10,
+        upper: /[A-Z]/.test(pw),
+        lower: /[a-z]/.test(pw),
+        digit: /[0-9]/.test(pw),
+        special: /[^a-zA-Z0-9]/.test(pw),
+        'no-triple': !/(.)\1\1/i.test(pw)
+      };
+      
+      Object.keys(requirements).forEach(function(key) {
+        var el = document.getElementById('req-' + key);
+        if (el) {
+          var icon = el.querySelector('i');
+          var text = el.querySelector('span');
+          if (requirements[key]) {
+            el.classList.remove('text-gray-400');
+            el.classList.add('text-green-600');
+            if (icon) icon.className = 'fas fa-check-circle text-green-500 text-xs';
+            if (text) text.classList.remove('text-gray-400');
+            if (text) text.classList.add('text-green-600');
+          } else {
+            el.classList.remove('text-green-600');
+            el.classList.add('text-gray-400');
+            if (icon) icon.className = 'fas fa-circle text-gray-300 text-[6px]';
+            if (text) text.classList.remove('text-green-600');
+            if (text) text.classList.add('text-gray-400');
+          }
+        }
+      });
+    }
+    function updateProgress() {
+      var nama = (document.getElementById('reg-nama').value || '').trim();
+      var email = (document.getElementById('reg-email').value || '').trim();
+      var pw = (document.getElementById('reg-password').value || '').trim();
+      var conf = (document.getElementById('reg-konfirmasi').value || '').trim();
+      var nohp = (document.getElementById('reg-nohp').value || '').trim();
+      var role = (document.getElementById('reg-role').value || '').trim();
+      var kelas = (document.getElementById('reg-kelas').value || '').trim();
+      
+      // Calculate progress
+      var progress = 0;
+      var currentStep = 1;
+      
+      // Step 1: Email verification
+      if (nama) progress += 10;
+      if (email && REG_OTP.verified) {
+        progress += 20;
+        currentStep = 2;
+      } else if (email) {
+        progress += 10;
+      }
+      
+      // Step 2: Complete data
+      if (pw && pw.length >= 6) progress += 15;
+      if (conf && pw === conf) progress += 15;
+      if (nohp) progress += 15;
+      if (role) progress += 10;
+      if ((role === 'Masyarakat' && role) || (kelas && role)) {
+        progress += 15;
+        if (progress >= 90) currentStep = 3;
+      }
+      
+      // Update progress bar
+      var progressBar = document.getElementById('reg-progress-bar');
+      if (progressBar) progressBar.style.width = progress + '%';
+      
+      // Update step label
+      var stepLabel = document.getElementById('reg-step-label');
+      if (stepLabel) {
+        if (currentStep === 1) stepLabel.textContent = 'Langkah 1 dari 3: Verifikasi Email';
+        else if (currentStep === 2) stepLabel.textContent = 'Langkah 2 dari 3: Lengkapi Data';
+        else stepLabel.textContent = 'Langkah 3 dari 3: Siap Mendaftar';
+      }
+      
+      // Update header step indicators
+      for (var i = 1; i <= 3; i++) {
+        var el = document.getElementById('header-step-' + i);
+        if (el) {
+          if (i < currentStep) {
+            el.className = 'w-8 h-8 rounded-full bg-white text-primary-700 flex items-center justify-center text-xs font-bold';
+            el.innerHTML = '<i class="fas fa-check"></i>';
+          } else if (i === currentStep) {
+            el.className = 'w-8 h-8 rounded-full bg-white text-primary-700 flex items-center justify-center text-xs font-bold ring-2 ring-white/50';
+            el.textContent = i;
+          } else {
+            el.className = 'w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold';
+            el.textContent = i;
+          }
+        }
+      }
+      
+      // Update sidebar step indicators (desktop)
+      for (var j = 1; j <= 3; j++) {
+        var circle = document.getElementById('step-circle-' + j);
+        var text = document.getElementById('step-text-' + j);
+        if (circle) {
+          if (j < currentStep) {
+            circle.className = 'w-6 h-6 rounded-full bg-green-500 flex items-center justify-center text-xs font-bold text-white transition-all';
+            circle.innerHTML = '<i class="fas fa-check text-[10px]"></i>';
+          } else if (j === currentStep) {
+            circle.className = 'w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-xs font-bold text-white transition-all';
+            circle.textContent = j;
+          } else {
+            circle.className = 'w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-400 transition-all';
+            circle.textContent = j;
+          }
+        }
+        if (text) {
+          if (j <= currentStep) {
+            text.className = 'text-xs text-gray-700 font-medium';
+          } else {
+            text.className = 'text-xs text-gray-400';
+          }
+        }
+      }
+      
+      // Update checkmarks for fields
+      updateFieldCheck('reg-nama', nama.length > 0);
+      updateFieldCheck('reg-email', email.length > 0 && REG_OTP.verified);
+      updateFieldCheck('reg-nohp', nohp.length > 0);
+      updateFieldCheck('reg-kelas', role === 'Masyarakat' || kelas.length > 0);
+      updateFieldCheck('reg-konfirmasi', conf.length > 0 && pw === conf);
+    }
+    function updateFieldCheck(fieldId, isValid) {
+      var checkEl = document.getElementById(fieldId + '-check');
+      var xEl = document.getElementById(fieldId + '-x');
+      if (checkEl) {
+        if (isValid) {
+          checkEl.classList.remove('hidden');
+        } else {
+          checkEl.classList.add('hidden');
+        }
+      }
+      if (xEl) {
+        var conf = document.getElementById('reg-konfirmasi').value || '';
+        var pw = document.getElementById('reg-password').value || '';
+        if (conf && pw !== conf) {
+          xEl.classList.remove('hidden');
+          checkEl.classList.add('hidden');
+        } else {
+          xEl.classList.add('hidden');
+        }
+      }
+    }
+    // Validasi tambahan untuk password
+    function validasiPasswordLanjutan(pw, nama) {
+      var errors = [];
+      pw = pw || '';
+      nama = (nama || '').toLowerCase();
+      
+      // 1. Tidak boleh huruf atau angka yang berulang tiga kali berdampingan
+      if (/(.)\1\1/i.test(pw)) {
+        var match = pw.match(/(.)\1\1/i);
+        if (match) {
+          errors.push('Tidak boleh ada karakter berulang 3 kali berurutan (contoh: ' + match[1] + match[1] + match[1] + ')');
+        }
+      }
+      
+      // 2. Tidak boleh mengandung nama pengguna
+      if (nama && pw.toLowerCase().indexOf(nama) !== -1) {
+        errors.push('Password tidak boleh mengandung nama Anda');
+      }
+      
+      // 3. Tidak boleh teks yang dikeyboard bersebelahan (keyboard sequences)
+      // Daftar pola keyboard sekuensial (QWERTY layout)
+      var keyboardSequences = [
+        'qwerty', 'werty', 'erty', 'rtyu', 'tyui', 'yuio', 'uiop', 'iop',
+        'asdfg', 'sdfg', 'dfgh', 'fghj', 'ghjk', 'hjkl', 'jkl',
+        'zxcvb', 'xcvb', 'cvbn', 'vbnm', 'bnm',
+        'qwert', 'wert', 'ert', 'rty', 'tyu', 'yui', 'uio', 'iop',
+        'asdf', 'sdf', 'dfg', 'fgh', 'ghj', 'hjk', 'jkl',
+        'zxcv', 'xcv', 'cvb', 'vbn', 'bnm',
+        '1234', '2345', '3456', '4567', '5678', '6789', '7890',
+        'qwertyuiop', 'asdfghjkl', 'zxcvbnm',
+        'poiuytrewq', 'lkjhgfdsa', 'mnbvcxz'
+      ];
+      var pwLower = pw.toLowerCase();
+      for (var i = 0; i < keyboardSequences.length; i++) {
+        if (pwLower.indexOf(keyboardSequences[i]) !== -1) {
+          errors.push('Password tidak boleh mengandung urutan tombol keyboard (contoh: ' + keyboardSequences[i] + ')');
+          break;
+        }
+      }
+      
+      return errors;
+    }
+    function updateRegHint() {
+      var role = document.getElementById('reg-role').value;
+      var box = document.getElementById('reg-info-box');
+      var msgs = {
+        Siswa: 'Akun Siswa memerlukan verifikasi admin (1–2 hari kerja).',
+        Guru: 'Akun Guru/Staff memerlukan verifikasi admin (1–2 hari kerja).',
+        Ortu_Wali: 'Akun Ortu/Wali memerlukan verifikasi admin (1–2 hari kerja).',
+        Masyarakat: 'Akun Masyarakat Umum langsung aktif setelah daftar!'
+      };
+      box.innerHTML = '<i class="fas fa-info-circle mr-1"></i>' + (msgs[role] || '');
+      
+      // Update field Kelas/Jabatan berdasarkan role
+      var kelasInput = document.getElementById('reg-kelas');
+      var kelasRequired = document.getElementById('reg-kelas-required');
+      var kelasHint = document.getElementById('reg-kelas-hint');
+      var kelasLabel = document.getElementById('reg-kelas-label');
+      
+      if (role === 'Masyarakat') {
+        // Untuk Masyarakat Umum, field kelas menjadi readonly dan tidak wajib
+        kelasInput.readOnly = true;
+        kelasInput.value = '-';
+        kelasInput.classList.add('bg-gray-100', 'cursor-not-allowed');
+        kelasInput.classList.remove('bg-gray-50/50');
+        if (kelasRequired) kelasRequired.classList.add('hidden');
+        if (kelasHint) kelasHint.classList.remove('hidden');
+        if (kelasLabel) kelasLabel.querySelector('span')?.classList.add('hidden');
+      } else if (role) {
+        // Untuk role lain (Siswa, Guru, Ortu_Wali), field kelas wajib
+        kelasInput.readOnly = false;
+        kelasInput.value = '';
+        kelasInput.classList.remove('bg-gray-100', 'cursor-not-allowed');
+        kelasInput.classList.add('bg-gray-50/50');
+        if (kelasRequired) kelasRequired.classList.remove('hidden');
+        if (kelasHint) kelasHint.classList.add('hidden');
+      }
+    }
+    function openModalLupaPassword() {
+      tampilkanLupaPasswordOTP();
+    }
+    function closeModalLupaPassword() {
+      document.getElementById('modal-lupa-password').classList.add('hidden');
+      document.getElementById('modal-lupa-password').classList.remove('flex');
+    }
+    var OTP_STATE = { email: '', verifiedToken: '', countdownInterval: null, countdownSeconds: 0 };
+    function tampilkanLupaPasswordOTP() {
+      OTP_STATE.email = '';
+      OTP_STATE.verifiedToken = '';
+      if (OTP_STATE.countdownInterval) { clearInterval(OTP_STATE.countdownInterval); OTP_STATE.countdownInterval = null; }
+      showView('view-lupa-password-otp');
+      var loginEmail = document.getElementById('login-email');
+      if (loginEmail && loginEmail.value) {
+        document.getElementById('otp-email').value = loginEmail.value;
+      }
+      updateStepIndicator(1);
+      document.getElementById('otp-tahap-1').classList.remove('hidden');
+      document.getElementById('otp-tahap-2').classList.add('hidden');
+      document.getElementById('otp-tahap-3').classList.add('hidden');
+      document.getElementById('otp-kode').value = '';
+      document.getElementById('otp-password-baru').value = '';
+      document.getElementById('otp-password-konfirmasi').value = '';
+      document.getElementById('otp-email-error').classList.add('hidden');
+      document.getElementById('otp-verif-error').classList.add('hidden');
+      document.getElementById('otp-reset-error').classList.add('hidden');
+      var _pwMatch = document.getElementById('otp-pw-match');
+      if (_pwMatch) _pwMatch.classList.add('hidden');
+      var _pwStrLabel = document.getElementById('otp-pw-strength-label');
+      if (_pwStrLabel) _pwStrLabel.textContent = '';
+      ['otp-pw-bar-1', 'otp-pw-bar-2', 'otp-pw-bar-3'].forEach(function (id) {
+        document.getElementById(id).style.background = '#e5e7eb';
+      });
+      resetPwRulesDisplay();
+    }
+    function updateStepIndicator(currentStep) {
+      for (var i = 1; i <= 3; i++) {
+        var circle = document.getElementById('otp-step-circle-' + i);
+        var label = document.getElementById('otp-step-label-' + i);
+        if (i < currentStep) {
+          circle.className = 'step-circle bg-primary-700 text-white';
+          circle.innerHTML = '<i class="fas fa-check text-xs"></i>';
+          label.className = 'text-xs font-semibold text-primary-700';
+        } else if (i === currentStep) {
+          circle.className = 'step-circle bg-primary-700 text-white';
+          circle.textContent = String(i);
+          label.className = 'text-xs font-semibold text-primary-700';
+        } else {
+          circle.className = 'step-circle bg-gray-200 text-gray-400';
+          circle.textContent = String(i);
+          label.className = 'text-xs font-semibold text-gray-400';
+        }
+      }
+      var line1 = document.getElementById('otp-step-line-1');
+      var line2 = document.getElementById('otp-step-line-2');
+      if (line1) line1.className = currentStep > 1 ? 'flex-1 h-0.5 mx-2 bg-primary-700 rounded' : 'flex-1 h-0.5 mx-2 bg-gray-200 rounded';
+      if (line2) line2.className = currentStep > 2 ? 'flex-1 h-0.5 mx-2 bg-primary-700 rounded' : 'flex-1 h-0.5 mx-2 bg-gray-200 rounded';
+    }
+    function pindahTahapOTP(tahap) {
+      document.getElementById('otp-tahap-1').classList.add('hidden');
+      document.getElementById('otp-tahap-2').classList.add('hidden');
+      document.getElementById('otp-tahap-3').classList.add('hidden');
+      document.getElementById('otp-tahap-' + tahap).classList.remove('hidden');
+      updateStepIndicator(tahap);
+    }
+    function hitungKekuatanPassword() {
+      var pw = document.getElementById('otp-password-baru').value || '';
+      var rules = {
+        length: pw.length >= 8 && pw.length <= 128,
+        lower: /[a-z]/.test(pw),
+        upper: /[A-Z]/.test(pw),
+        digit: /[0-9]/.test(pw),
+        special: /[^a-zA-Z0-9]/.test(pw),
+        triple: !/(.)\1\1/.test(pw)
+      };
+      var ruleIds = {
+        length: 'otp-rule-length',
+        lower: 'otp-rule-lower',
+        upper: 'otp-rule-upper',
+        digit: 'otp-rule-digit',
+        special: 'otp-rule-special',
+        triple: 'otp-rule-triple'
+      };
+      var skor = 0;
+      Object.keys(rules).forEach(function (key) {
+        var el = document.getElementById(ruleIds[key]);
+        if (!el) return;
+        var icon = el.querySelector('i');
+        if (rules[key]) {
+          skor++;
+          el.className = 'flex items-center gap-1.5 text-green-600';
+          if (icon) icon.className = 'fas fa-check-circle text-[8px]';
+        } else {
+          el.className = 'flex items-center gap-1.5 text-gray-400';
+          if (icon) icon.className = 'fas fa-circle text-[6px]';
+        }
+      });
+      var bars = ['otp-pw-bar-1', 'otp-pw-bar-2', 'otp-pw-bar-3'];
+      var color;
+      if (!pw) {
+        bars.forEach(function (id) { 
+          var el = document.getElementById(id);
+          if (el) el.style.background = '#e5e7eb'; 
+        });
+      } else if (skor <= 2) {
+        color = '#ef4444';
+        bars.forEach(function (id, i) { 
+          var el = document.getElementById(id);
+          if (el) el.style.background = i < 1 ? color : '#e5e7eb'; 
+        });
+      } else if (skor <= 4) {
+        color = '#f59e0b';
+        bars.forEach(function (id, i) { 
+          var el = document.getElementById(id);
+          if (el) el.style.background = i < 2 ? color : '#e5e7eb'; 
+        });
+      } else {
+        color = '#10b981';
+        bars.forEach(function (id) { 
+          var el = document.getElementById(id);
+          if (el) el.style.background = color; 
+        });
+      }
+      var konfirmasi = document.getElementById('otp-password-konfirmasi').value || '';
+      var matchEl = document.getElementById('otp-pw-match');
+      if (matchEl) {
+        if (konfirmasi) {
+          matchEl.classList.remove('hidden');
+          if (pw === konfirmasi) {
+            matchEl.textContent = '✓ Password cocok';
+            matchEl.className = 'text-xs mt-1 text-green-600';
+          } else {
+            matchEl.textContent = '✗ Password tidak cocok';
+            matchEl.className = 'text-xs mt-1 text-red-500';
+          }
+        } else {
+          matchEl.classList.add('hidden');
+        }
+      }
+    }
+    function resetPwRulesDisplay() {
+      var ruleIds = ['otp-rule-length', 'otp-rule-lower', 'otp-rule-upper', 'otp-rule-digit', 'otp-rule-special', 'otp-rule-triple'];
+      ruleIds.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.className = 'flex items-center gap-1.5 text-gray-400';
+        var icon = el.querySelector('i');
+        if (icon) icon.className = 'fas fa-circle text-[6px]';
+      });
+    }
+    function submitEmailOTP() {
+      var email = (document.getElementById('otp-email').value || '').trim().toLowerCase();
+      var errorEl = document.getElementById('otp-email-error');
+      if (errorEl) { errorEl.classList.add('hidden'); errorEl.textContent = ''; }
+      if (!email) {
+        if (errorEl) { errorEl.textContent = 'Email wajib diisi.'; errorEl.classList.remove('hidden'); }
+        return;
+      }
+      // Bug #2 fix: validasi format email di sisi klien sebelum kirim ke server
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (errorEl) { errorEl.textContent = 'Format email tidak valid.'; errorEl.classList.remove('hidden'); }
+        return;
+      }
+      setLoading('btn-kirim-otp', true, 'Mengirim…', '<i class="fas fa-paper-plane"></i> Kirim Kode OTP');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-kirim-otp', false, '', '<i class="fas fa-paper-plane"></i> Kirim Kode OTP');
+          if (!res.success) {
+            if (errorEl) { errorEl.textContent = res.message; errorEl.classList.remove('hidden'); }
+            return;
+          }
+          // Bug #2 fix: server selalu balas success:true (pesan generik) baik email
+          // terdaftar maupun tidak — selalu pindah ke tahap 2 agar tidak bocorkan
+          // informasi apakah email terdaftar. Toast informatif sudah cukup.
+          OTP_STATE.email = email;
+          var emailDisplay = document.getElementById('otp-email-display');
+          if (emailDisplay) emailDisplay.textContent = email;
+          pindahTahapOTP(2);
+          document.getElementById('otp-kode').value = '';
+          startCountdown(300);
+          showToast('Jika email terdaftar, kode OTP telah dikirim ke email Anda.', 'info', 5000);
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-kirim-otp', false, '', '<i class="fas fa-paper-plane"></i> Kirim Kode OTP');
+          if (errorEl) { errorEl.textContent = 'Terjadi kesalahan: ' + e.message; errorEl.classList.remove('hidden'); }
+        })
+        .lupaPasswordOTP(email);
+    }
+    function submitVerifikasiOTP() {
+      var kode = (document.getElementById('otp-kode').value || '').trim();
+      var errorEl = document.getElementById('otp-verif-error');
+      var btnOri = '<i class="fas fa-check-circle"></i> Verifikasi OTP';
+      if (!/^\d{6}$/.test(kode)) {
+        errorEl.textContent = 'Kode OTP harus 6 digit angka.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      errorEl.classList.add('hidden');
+      errorEl.textContent = '';
+      setLoading('btn-verifikasi-otp', true, 'Memverifikasi…', btnOri);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-verifikasi-otp', false, '', btnOri);
+          if (res.success) {
+            OTP_STATE.verifiedToken = res.verifiedToken;
+            if (OTP_STATE.countdownInterval) {
+              clearInterval(OTP_STATE.countdownInterval);
+              OTP_STATE.countdownInterval = null;
+            }
+            pindahTahapOTP(3);
+          } else {
+            errorEl.textContent = res.message || 'Kode OTP tidak valid.';
+            errorEl.classList.remove('hidden');
+            if (res.sisaPercobaan === 0) {
+              showToast('Percobaan verifikasi habis. Silakan minta kode OTP baru.', 'error', 5000);
+              setTimeout(function () { tampilkanLupaPasswordOTP(); }, 2000);
+            }
+          }
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-verifikasi-otp', false, '', btnOri);
+          errorEl.textContent = 'Terjadi kesalahan sistem. Silakan coba lagi.';
+          errorEl.classList.remove('hidden');
+        })
+        .verifikasiOTP(OTP_STATE.email, kode);
+    }
+    function submitResetPassword() {
+      var password = (document.getElementById('otp-password-baru').value || '');
+      var konfirmasi = (document.getElementById('otp-password-konfirmasi').value || '');
+      var errorEl = document.getElementById('otp-reset-error');
+      var btnOri = '<i class="fas fa-key"></i> Simpan Password Baru';
+      errorEl.classList.add('hidden');
+      errorEl.textContent = '';
+      if (!password) {
+        errorEl.textContent = 'Password baru wajib diisi.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      if (!konfirmasi) {
+        errorEl.textContent = 'Konfirmasi password wajib diisi.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      if (password !== konfirmasi) {
+        errorEl.textContent = 'Konfirmasi password tidak cocok.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      if (password.length < 8) {
+        errorEl.textContent = 'Password minimal 8 karakter.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      // Validasi tambahan password (tanpa cek nama karena di reset password tidak ada nama)
+      var pwErrors = validasiPasswordLanjutan(password, '');
+      if (pwErrors.length > 0) {
+        errorEl.textContent = pwErrors[0];
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      setLoading('btn-reset-password-otp', true, 'Menyimpan…', btnOri);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-reset-password-otp', false, '', btnOri);
+          if (res.success) {
+            // Bug #3 fix: clear token + disable tombol agar tidak bisa submit ulang
+            OTP_STATE.verifiedToken = '';
+            var btnReset = document.getElementById('btn-reset-password-otp');
+            if (btnReset) btnReset.disabled = true;
+            showToast('Password berhasil diubah!', 'success', 5000);
+            errorEl.className = 'mt-3 text-xs text-green-600 bg-green-50 border border-green-200 rounded-xl p-2.5 text-center';
+            errorEl.textContent = 'Password berhasil diubah. Anda akan dialihkan ke halaman login...';
+            errorEl.classList.remove('hidden');
+            setTimeout(function () { showView('view-login'); }, 3000);
+          } else {
+            if (res.errors && res.errors.length > 0) {
+              errorEl.textContent = res.errors.join(', ');
+            } else {
+              errorEl.textContent = res.message || 'Gagal menyimpan password baru.';
+            }
+            errorEl.className = 'mt-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl p-2.5 text-center';
+            errorEl.classList.remove('hidden');
+          }
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-reset-password-otp', false, '', btnOri);
+          showToast('Terjadi kesalahan sistem. Silakan coba lagi.', 'error');
+        })
+        .resetPasswordOTP(OTP_STATE.email, password, konfirmasi, OTP_STATE.verifiedToken);
+    }
+    function startCountdown(seconds) {
+      if (OTP_STATE.countdownInterval) {
+        clearInterval(OTP_STATE.countdownInterval);
+        OTP_STATE.countdownInterval = null;
+      }
+      OTP_STATE.countdownSeconds = seconds || 300;
+      var btn = document.getElementById('btn-kirim-ulang-otp');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('text-gray-400', 'cursor-not-allowed');
+        btn.classList.remove('text-primary-700', 'hover:text-primary-800', 'cursor-pointer');
+      }
+      // Bug #8 fix: jangan capture timerEl di closure luar — re-query di tiap tick
+      // supaya tetap valid meski DOM di-replace saat pindah tahap
+      var timerEl = document.getElementById('otp-timer');
+      var mins = Math.floor(OTP_STATE.countdownSeconds / 60);
+      var secs = OTP_STATE.countdownSeconds % 60;
+      if (timerEl) timerEl.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+      OTP_STATE.countdownInterval = setInterval(function () {
+        OTP_STATE.countdownSeconds--;
+        var m = Math.floor(OTP_STATE.countdownSeconds / 60);
+        var s = OTP_STATE.countdownSeconds % 60;
+        var t = document.getElementById('otp-timer');
+        if (t) t.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        if (OTP_STATE.countdownSeconds <= 0) {
+          clearInterval(OTP_STATE.countdownInterval);
+          OTP_STATE.countdownInterval = null;
+          var b = document.getElementById('btn-kirim-ulang-otp');
+          if (b) {
+            b.disabled = false;
+            b.classList.remove('text-gray-400', 'cursor-not-allowed');
+            b.classList.add('text-primary-700', 'hover:text-primary-800', 'cursor-pointer');
+          }
+        }
+      }, 1000);
+    }
+    function kirimUlangOTP() {
+      var btn = document.getElementById('btn-kirim-ulang-otp');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('text-gray-400', 'cursor-not-allowed');
+        btn.classList.remove('text-primary-700', 'hover:text-primary-800', 'cursor-pointer');
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) {
+            if (res.message && res.message.indexOf('Terlalu banyak') !== -1) {
+              if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Tunggu 15 menit untuk meminta kode baru';
+                btn.classList.add('text-gray-400', 'cursor-not-allowed');
+                btn.classList.remove('text-primary-700', 'hover:text-primary-800', 'cursor-pointer');
+              }
+              showToast(res.message, 'warning', 5000);
+            } else {
+              showToast(res.message, 'error');
+              if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('text-gray-400', 'cursor-not-allowed');
+                btn.classList.add('text-primary-700', 'hover:text-primary-800', 'cursor-pointer');
+              }
+            }
+            return;
+          }
+          startCountdown(300);
+          showToast('Kode OTP baru telah dikirim ke email Anda.', 'success');
+        })
+        .withFailureHandler(function (err) {
+          showToast('Gagal mengirim ulang kode. Silakan coba lagi.', 'error');
+          if (btn) {
+            btn.disabled = false;
+            btn.classList.remove('text-gray-400', 'cursor-not-allowed');
+            btn.classList.add('text-primary-700', 'hover:text-primary-800', 'cursor-pointer');
+          }
+        })
+        .lupaPasswordOTP(OTP_STATE.email);
+    }
+    function doLupaPassword() {
+      var email = (document.getElementById('lupa-pw-email').value || '').trim().toLowerCase();
+      if (!email) { showToast('Email wajib diisi.', 'error'); return; }
+      setLoading('btn-kirim-lupa-pw', true, 'Mengirim…', '<i class="fas fa-paper-plane"></i> Kirim Link Reset');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-kirim-lupa-pw', false, '', '<i class="fas fa-paper-plane"></i> Kirim Link Reset');
+          if (!res.success) { showToast(res.message, 'error', 5000); return; }
+          document.getElementById('lupa-pw-form').classList.add('hidden');
+          document.getElementById('lupa-pw-sukses').classList.remove('hidden');
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-kirim-lupa-pw', false, '', '<i class="fas fa-paper-plane"></i> Kirim Link Reset');
+          showToast('Error: ' + e.message, 'error');
+        })
+        .lupaPassword(email);
+    }
+    function doResetPassword() {
+      var pwBaru = (document.getElementById('reset-pw-baru').value || '').trim();
+      var pwConf = (document.getElementById('reset-pw-konfirmasi').value || '').trim();
+      var token = window.__RESET_TOKEN__ || '';
+      if (!token) { showToast('Token tidak valid. Minta link reset baru.', 'error'); return; }
+      if (!pwBaru) { showToast('Password baru wajib diisi.', 'error'); return; }
+      if (pwBaru.length < 8) { showToast('Password minimal 8 karakter.', 'error'); return; }
+      if (pwBaru !== pwConf) { showToast('Konfirmasi password tidak cocok.', 'error'); return; }
+      setLoading('btn-reset-pw', true, 'Menyimpan…', '<i class="fas fa-key"></i> Simpan Password Baru');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-reset-pw', false, '', '<i class="fas fa-key"></i> Simpan Password Baru');
+          if (!res.success) { showToast(res.message, 'error', 5000); return; }
+          window.__RESET_TOKEN__ = null;
+          showToast(res.message, 'success', 5000);
+          setTimeout(function () { showView('view-login'); }, 1500);
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-reset-pw', false, '', '<i class="fas fa-key"></i> Simpan Password Baru');
+          showToast('Error: ' + e.message, 'error');
+        })
+        .resetPassword(token, pwBaru);
+    }
+    
+    // Fungsi untuk cek kekuatan password di halaman reset password
+    function cekKekuatanPasswordReset() {
+      var pw = document.getElementById('reset-pw-baru').value || '';
+      var bars = ['pw-bar-1', 'pw-bar-2', 'pw-bar-3'];
+      var matchEl = document.getElementById('reg-match-hint');
+      var konfirmasi = document.getElementById('reset-pw-konfirmasi').value || '';
+      var skor = 0;
+      if (pw.length >= 8) skor++;
+      if (pw.length >= 8 && /[a-z]/i.test(pw) && /\d/.test(pw)) skor++;
+      if (pw.length >= 10 && /[A-Z]/.test(pw) && /[^a-zA-Z0-9]/.test(pw)) skor++;
+      var colors = ['#ef4444', '#f59e0b', '#10b981'];
+      bars.forEach(function (id, i) {
+        var el = document.getElementById(id);
+        if (el) el.style.background = i < skor ? colors[skor - 1] : '#e5e7eb';
+      });
+      // Validasi match
+      if (konfirmasi) {
+        if (pw === konfirmasi && pw.length > 0) {
+          matchEl.textContent = '✓ Password cocok';
+          matchEl.className = 'text-xs font-semibold text-green-600 mt-1 ml-1';
+        } else {
+          matchEl.textContent = '✗ Password tidak cocok';
+          matchEl.className = 'text-xs font-semibold text-red-500 mt-1 ml-1';
+        }
+      } else {
+        matchEl.textContent = '';
+      }
+    }
+    
+    // Inisialisasi logo saat DOM loaded
+    if (typeof initAuthLogo === 'function') {
+        initAuthLogo();
+    }
+  </script>

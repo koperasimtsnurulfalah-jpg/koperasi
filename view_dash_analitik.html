@@ -1,0 +1,106 @@
+<div id="section-admin-analitik" class="db-section hidden section-enter">
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-5 flex flex-wrap items-end gap-3">
+    <div>
+      <label for="anal-bulan" class="block text-xs font-semibold text-gray-600 mb-1.5">Bulan</label>
+      <select id="anal-bulan" onchange="loadAnalitik()" class="px-3 py-2 border border-gray-200 rounded-xl text-sm">
+        <option value="0">Semua</option>
+        <option value="1">Januari</option>
+        <option value="2">Februari</option>
+        <option value="3">Maret</option>
+        <option value="4">April</option>
+        <option value="5">Mei</option>
+        <option value="6">Juni</option>
+        <option value="7">Juli</option>
+        <option value="8">Agustus</option>
+        <option value="9">September</option>
+        <option value="10">Oktober</option>
+        <option value="11">November</option>
+        <option value="12">Desember</option>
+      </select>
+    </div>
+    <div>
+      <label for="anal-tahun" class="block text-xs font-semibold text-gray-600 mb-1.5">Tahun</label>
+      <select id="anal-tahun" onchange="loadAnalitik()" class="px-3 py-2 border border-gray-200 rounded-xl text-sm"></select>
+    </div>
+    <button onclick="loadAnalitik()" id="btn-tampilkan-analitik"
+      class="flex items-center gap-2 px-5 py-2 bg-primary-700 text-white text-sm font-bold rounded-xl hover:bg-primary-800 transition">
+      <i class="fas fa-chart-line"></i>Tampilkan
+    </button>
+  </div>
+  <div class="bg-gradient-to-br from-primary-800 to-primary-950 rounded-2xl p-5 mb-5 text-white">
+    <div class="flex items-center gap-2 mb-3">
+      <i class="fas fa-briefcase text-white/60"></i>
+      <h3 class="font-bold text-sm">Ringkasan Eksekutif</h3>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="ringkasan-eks">
+      <div class="bg-white/10 rounded-xl p-3">
+        <p class="text-white/60 text-xs">Omzet</p>
+        <p class="font-extrabold text-base" id="eks-omzet">—</p>
+        <p class="text-xs text-white/50" id="eks-delta-omzet"></p>
+      </div>
+      <div class="bg-white/10 rounded-xl p-3">
+        <p class="text-white/60 text-xs">Transaksi</p>
+        <p class="font-extrabold text-base" id="eks-trx">—</p>
+        <p class="text-xs text-white/50" id="eks-delta-trx"></p>
+      </div>
+      <div class="bg-white/10 rounded-xl p-3">
+        <p class="text-white/60 text-xs">Total Simpanan</p>
+        <p class="font-extrabold text-base" id="eks-simpanan">—</p>
+      </div>
+      <div class="bg-white/10 rounded-xl p-3">
+        <p class="text-white/60 text-xs">Produk Terlaris</p>
+        <p class="font-bold text-sm leading-tight" id="eks-top-produk">—</p>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-5">
+    <h3 class="font-bold text-gray-800 text-sm mb-1">Heat Map Transaksi</h3>
+    <p class="text-xs text-gray-400 mb-4">Intensitas transaksi per hari (baris) × jam (kolom 0–23)</p>
+    <div class="heatmap-wrap">
+      <div id="heatmap-container">
+        <div class="text-xs text-gray-400 py-6 text-center">
+          <i class="fas fa-chart-bar mr-1"></i>Klik Tampilkan untuk memuat heatmap
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 mt-3 text-xs text-gray-400">
+      <span>Sedikit</span>
+      <div class="flex gap-1">
+        <div class="w-4 h-4 rounded hm-0 border border-gray-200"></div>
+        <div class="w-4 h-4 rounded hm-1"></div>
+        <div class="w-4 h-4 rounded hm-2"></div>
+        <div class="w-4 h-4 rounded hm-3"></div>
+        <div class="w-4 h-4 rounded hm-4"></div>
+        <div class="w-4 h-4 rounded hm-5"></div>
+      </div>
+      <span>Banyak</span>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-5">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="font-bold text-gray-800 text-sm">Forecasting Stok Produk</h3>
+        <p class="text-xs text-gray-400 mt-0.5">Estimasi kehabisan stok berdasarkan rata-rata penjualan 3 bulan</p>
+      </div>
+    </div>
+    <div id="forecast-stat-chips" class="flex flex-wrap gap-2 mb-3"></div>
+    <div id="forecasting-list" class="space-y-2">
+      <div class="text-xs text-gray-400 py-6 text-center">
+        <i class="fas fa-boxes mr-1"></i>Klik Tampilkan untuk memuat data
+      </div>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="font-bold text-gray-800 text-sm">Cohort Retensi Anggota</h3>
+        <p class="text-xs text-gray-400 mt-0.5">% anggota per bulan bergabung yang masih bertransaksi tiap bulan berikutnya</p>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <div id="cohort-table" class="text-xs text-gray-400 py-6 text-center">
+        <i class="fas fa-users mr-1"></i>Klik Tampilkan untuk memuat data cohort
+      </div>
+    </div>
+  </div>
+</div>

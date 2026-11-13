@@ -1,0 +1,305 @@
+<script>
+    var MAX_KERANJANG_ITEMS = 20;
+    
+    var APP = {
+      token: null, user: null,
+      produkAll: [], kategoriAll: [], keranjang: [],
+      anggotaAll: [], trxAll: [], cicilanAll: [],
+      produkAdminAll: [], produkAdminKategori: [],
+      selectedProdukId: null, selectedCicilanId: null,
+      chartOmzet: null, chartCicilan: null, chartKomposisi: null,
+      notifInterval: null,
+      pengumumanAdminAll: [],
+      simpananAdminAll: [],
+      poinAdminAll: [],
+    };
+    function showToast(pesan, tipe, durasi) {
+      tipe = tipe || 'info';
+      durasi = durasi || 3500;
+      var icons = { success: 'fa-check-circle', error: 'fa-times-circle', warning: 'fa-exclamation-triangle', info: 'fa-info-circle' };
+      var container = document.getElementById('toast-container');
+      var el = document.createElement('div');
+      el.className = 'toast toast-' + tipe;
+      el.innerHTML = '<i class="fas ' + (icons[tipe] || 'fa-info-circle') + '"></i><span>' + escHtml(pesan) + '</span><button onclick="this.parentElement.remove()" style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:12px;opacity:.6;">✕</button>';
+      container.appendChild(el);
+      setTimeout(function () {
+        el.classList.add('hiding');
+        setTimeout(function () { if (el.parentElement) el.remove(); }, 300);
+      }, durasi);
+      if (container.children.length > 4) container.firstChild.remove();
+    }
+    function debounce(fn, delay) {
+      var timer;
+      return function () {
+        var ctx = this, args = arguments;
+        clearTimeout(timer);
+        timer = setTimeout(function () { fn.apply(ctx, args); }, delay);
+      };
+    }
+    function escHtml(s) {
+      if (s == null) return '';
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function formatRp(n) { return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID'); }
+    function setLoading(btnId, loading, txtLoading, txtOri) {
+      var btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.disabled = loading;
+      btn.innerHTML = loading
+        ? '<i class="fas fa-spinner fa-spin mr-2"></i>' + (txtLoading || 'Memproses…')
+        : txtOri || btn.innerHTML;
+    }
+    function togglePw(inputId, iconId) {
+      var input = document.getElementById(inputId);
+      var icon = document.getElementById(iconId);
+      if (!input || !icon) return;
+      input.type = input.type === 'password' ? 'text' : 'password';
+      icon.className = input.type === 'password' ? 'fas fa-eye text-sm' : 'fas fa-eye-slash text-sm';
+    }
+    function showView(viewId) {
+      document.querySelectorAll('.app-view').forEach(function (v) { v.classList.add('hidden'); });
+      var v = document.getElementById(viewId);
+      if (v) { v.classList.remove('hidden'); }
+      window.scrollTo(0, 0);
+      if (viewId === 'view-landing') updateLandingState();
+      if (viewId === 'view-register' && typeof resetRegOtp === 'function') resetRegOtp();
+      // Inisialisasi logo koperasi untuk halaman auth
+      if (viewId === 'view-login' || viewId === 'view-register' || viewId === 'view-register-success' || 
+          viewId === 'view-lupa-password-otp' || viewId === 'view-reset-password') {
+        if (typeof initAuthLogo === 'function') initAuthLogo();
+      }
+    }
+    function updateLandingState() {
+      var loggedIn = !!APP.token;
+      var btnNavbar = document.getElementById('btn-masuk-navbar');
+      if (btnNavbar) {
+        if (loggedIn) {
+          btnNavbar.innerHTML = '<i class="fas fa-tachometer-alt text-xs"></i> Dashboard';
+          btnNavbar.onclick = function () { showView('view-dashboard'); };
+          btnNavbar.className = 'hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-primary-700 border border-primary-700 rounded-lg hover:bg-primary-800 transition-colors';
+        } else {
+          btnNavbar.innerHTML = '<i class="fas fa-sign-in-alt text-xs"></i> Masuk';
+          btnNavbar.onclick = function () { showView('view-login'); };
+          btnNavbar.className = 'hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-primary-700 border border-primary-600 rounded-lg hover:bg-primary-50 transition-colors';
+        }
+      }
+      var btnDaftar = document.getElementById('btn-daftar-hero');
+      var btnDashboard = document.getElementById('btn-dashboard-hero');
+      if (btnDaftar) btnDaftar.classList.toggle('hidden', loggedIn);
+      if (btnDashboard) btnDashboard.classList.toggle('hidden', !loggedIn);
+      var btnKontak = document.getElementById('btn-masuk-kontak');
+      if (btnKontak) {
+        if (loggedIn) {
+          btnKontak.innerHTML = '<i class="fas fa-tachometer-alt"></i> Kembali ke Dashboard';
+          btnKontak.onclick = function () { showView('view-dashboard'); };
+          btnKontak.className = 'flex items-center justify-center gap-2 w-full py-3 bg-primary-700 text-white hover:bg-primary-800 font-bold rounded-xl text-sm transition';
+        } else {
+          btnKontak.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sudah Anggota? Masuk';
+          btnKontak.onclick = function () { showView('view-login'); };
+          btnKontak.className = 'flex items-center justify-center gap-2 w-full py-3 border-2 border-primary-600 text-primary-700 hover:bg-primary-50 font-bold rounded-xl text-sm transition';
+        }
+      }
+    }
+    function showSection(sectionId) {
+      document.querySelectorAll('.db-section').forEach(function (s) { s.classList.add('hidden'); });
+      var s = document.getElementById(sectionId);
+      if (s) { s.classList.remove('hidden'); }
+      updateActiveSidebarItem(sectionId);
+      if (typeof updateBottomNav === 'function') updateBottomNav(sectionId);
+      closeSidebar();
+      var titles = {
+        'section-admin-overview': ['Dashboard Admin', 'Ringkasan dan statistik koperasi'],
+        'section-manajemen-anggota': ['Manajemen Anggota', 'Kelola data anggota koperasi'],
+        'section-admin-produk': ['Manajemen Produk', 'Kelola produk dan stok koperasi'],
+        'section-admin-cicilan': ['Manajemen Cicilan', 'Review dan proses pengajuan cicilan'],
+        'section-admin-verifikasi-bayar': ['Verifikasi Pembayaran', 'Konfirmasi atau tolak pembayaran angsuran anggota'],
+        'section-admin-laporan': ['Laporan & Rekap', 'Statistik dan laporan keuangan koperasi'],
+        'section-admin-pengumuman': ['Manajemen Pengumuman', 'Kelola pengumuman untuk anggota'],
+        'section-admin-pengaturan': ['Pengaturan', 'Konfigurasi sistem koperasi'],
+        'section-admin-simpanan': ['Manajemen Simpanan', 'Kelola simpanan pokok, wajib, dan sukarela anggota'],
+        'section-admin-poin': ['Manajemen Poin Loyalitas', 'Leaderboard poin dan proses penukaran reward'],
+        'section-admin-tukar-poin': ['Manajemen Tukar Poin', 'Kelola katalog item penukaran poin loyalitas'],
+        'section-admin-voucher': ['Manajemen Voucher', 'Penerbitan voucher manual & pengelolaan voucher anggota'],
+        'section-admin-program-voucher': ['Manajemen Program Promo', 'Definisi & lifecycle program voucher (distribusi/klaim/event)'],
+        'section-voucher-promo': ['Promo & Voucher', 'Klaim voucher dari program promo aktif'],
+        'section-admin-analitik': ['Analitik Lanjutan', 'BI dashboard: heatmap transaksi, forecasting stok, cohort'],
+        'section-admin-roles': ['Manajemen Role', 'Granular akses dan izin per role pengguna'],
+        'section-admin-wa-ekspor': ['WA & Ekspor Data', 'Notifikasi WhatsApp dan ekspor XLSX/API'],
+        'section-anggota-overview': ['Dashboard', 'Ringkasan akun Anda'],
+        'section-profil': ['Profil & Kartu Anggota', 'Kelola informasi dan kartu anggota digital Anda'],
+        'section-keranjang': ['Keranjang Belanja', 'Produk yang siap dibeli'],
+        'section-checkout': ['Checkout', 'Konfirmasi pesanan Anda'],
+        'section-riwayat-transaksi': ['Riwayat Transaksi', 'Semua transaksi Anda'],
+        'section-cicilan-saya': ['Cicilan Saya', 'Status pengajuan dan jadwal cicilan'],
+        'section-simpanan-saya': ['Simpanan Saya', 'Saldo dan riwayat simpanan Anda'],
+        'section-poin-saya': ['Poin Loyalitas', 'Saldo, riwayat, dan penukaran poin reward Anda'],
+        'section-voucher-saya': ['Voucher Saya', 'Kelola voucher diskon yang Anda miliki'],
+        'section-wishlist': ['Produk Tersimpan', 'Produk favorit yang Anda simpan'],
+      };
+      var info = titles[sectionId] || ['Dashboard', '—'];
+      var t = document.getElementById('db-page-title'); if (t) t.textContent = info[0];
+      var sub = document.getElementById('db-page-sub'); if (sub) sub.textContent = info[1];
+    }
+    function updateActiveSidebarItem(sectionId) {
+      document.querySelectorAll('.nav-item').forEach(function (el) {
+        el.classList.toggle('active', el.getAttribute('data-section') === sectionId);
+      });
+    }
+    function openSidebar() { document.getElementById('sidebar').classList.remove('-translate-x-full'); document.getElementById('sidebar-overlay').classList.remove('hidden'); }
+    function closeSidebar() { document.getElementById('sidebar').classList.add('-translate-x-full'); document.getElementById('sidebar-overlay').classList.add('hidden'); }
+    function buildSidebar(role) {
+      var ADMIN_ROLES_FE = ['Super_Admin', 'Admin', 'Bendahara', 'Operator'];
+      var isAdminRole = ADMIN_ROLES_FE.indexOf(role) !== -1;
+      function allowed(item) {
+        return !item.roles || item.roles.indexOf(role) !== -1;
+      }
+      var adminGroups = [
+        {
+          label: 'Utama',
+          items: [
+            { icon: 'fa-tachometer-alt', label: 'Dashboard', section: 'section-admin-overview', roles: ['Super_Admin', 'Admin', 'Bendahara', 'Operator'] },
+          ]
+        },
+        {
+          label: 'Anggota & Produk',
+          items: [
+            { icon: 'fa-users', label: 'Anggota', section: 'section-manajemen-anggota', roles: ['Super_Admin', 'Admin'] },
+            { icon: 'fa-box-open', label: 'Produk & Stok', section: 'section-admin-produk', roles: ['Super_Admin', 'Admin', 'Bendahara', 'Operator'] },
+          ]
+        },
+        {
+          label: 'Keuangan',
+          items: [
+            { icon: 'fa-calendar-check', label: 'Cicilan', section: 'section-admin-cicilan', roles: ['Super_Admin', 'Admin', 'Bendahara'] },
+            { icon: 'fa-clipboard-check', label: 'Verifikasi Pembayaran', section: 'section-admin-verifikasi-bayar', roles: ['Super_Admin', 'Admin', 'Bendahara'], badgeId: 'badge-pembayaran-pending' },
+            { icon: 'fa-piggy-bank', label: 'Simpanan', section: 'section-admin-simpanan', roles: ['Super_Admin', 'Admin', 'Bendahara'] },
+            { icon: 'fa-star', label: 'Poin', section: 'section-admin-poin', roles: ['Super_Admin', 'Admin'] },
+            { icon: 'fa-gift', label: 'Tukar Poin', section: 'section-admin-tukar-poin', roles: ['Super_Admin', 'Admin'] },
+            { icon: 'fa-ticket', label: 'Voucher', section: 'section-admin-voucher', roles: ['Super_Admin', 'Admin'] },
+            { icon: 'fa-bullhorn', label: 'Program Promo', section: 'section-admin-program-voucher', roles: ['Super_Admin', 'Admin'] },
+          ]
+        },
+        {
+          label: 'Laporan & Data',
+          items: [
+            { icon: 'fa-chart-bar', label: 'Laporan', section: 'section-admin-laporan', roles: ['Super_Admin', 'Admin', 'Bendahara'] },
+            { icon: 'fa-chart-line', label: 'Analitik', section: 'section-admin-analitik', roles: ['Super_Admin', 'Admin', 'Bendahara'] },
+            { icon: 'fa-file-export', label: 'WA & Ekspor', section: 'section-admin-wa-ekspor', roles: ['Super_Admin', 'Admin', 'Bendahara'] },
+          ]
+        },
+        {
+          label: 'Konten',
+          items: [
+            { icon: 'fa-bullhorn', label: 'Pengumuman', section: 'section-admin-pengumuman', roles: ['Super_Admin', 'Admin'] },
+          ]
+        },
+        {
+          label: 'Sistem',
+          items: [
+            { icon: 'fa-shield-alt', label: 'Manajemen Role', section: 'section-admin-roles', roles: ['Super_Admin'] },
+            { icon: 'fa-cog', label: 'Pengaturan', section: 'section-admin-pengaturan', roles: ['Super_Admin', 'Admin'] },
+          ]
+        },
+        {
+          label: 'Akun',
+          items: [
+            { icon: 'fa-user-circle', label: 'Profil Saya', section: 'section-profil' },
+          ]
+        },
+      ];
+      var anggotaGroups = [
+        {
+          label: 'Beranda',
+          items: [
+            { icon: 'fa-home', label: 'Dashboard', section: 'section-anggota-overview' },
+          ]
+        },
+        {
+          label: 'Belanja',
+          items: [
+            { icon: 'fa-shopping-cart', label: 'Keranjang', section: 'section-keranjang' },
+            { icon: 'fa-receipt', label: 'Riwayat Transaksi', section: 'section-riwayat-transaksi' },
+            { icon: 'fa-bullhorn', label: 'Promo', section: 'section-voucher-promo' },
+          ]
+        },
+        {
+          label: 'Keuangan Saya',
+          items: [
+            { icon: 'fa-calendar-check', label: 'Cicilan Saya', section: 'section-cicilan-saya' },
+            { icon: 'fa-piggy-bank', label: 'Simpanan', section: 'section-simpanan-saya' },
+            { icon: 'fa-star', label: 'Poin Saya', section: 'section-poin-saya' },
+            { icon: 'fa-ticket-alt', label: 'Voucher Saya', section: 'section-voucher-saya' },
+            { icon: 'fa-heart', label: 'Wishlist', section: 'section-wishlist' },
+          ]
+        },
+        {
+          label: 'Akun',
+          items: [
+            { icon: 'fa-user-circle', label: 'Profil Saya', section: 'section-profil' },
+          ]
+        },
+      ];
+      var groups = isAdminRole ? adminGroups : anggotaGroups;
+      var nav = document.getElementById('sidebar-nav');
+      if (!nav) return;
+      nav.innerHTML = '';
+      groups.forEach(function (group, gIdx) {
+        var visibleItems = group.items.filter(allowed);
+        if (!visibleItems.length) return;
+        if (gIdx > 0) {
+          var divider = document.createElement('div');
+          divider.className = 'nav-group-divider';
+          nav.appendChild(divider);
+        }
+        var label = document.createElement('span');
+        label.className = 'nav-group-label';
+        label.textContent = group.label;
+        nav.appendChild(label);
+        visibleItems.forEach(function (item) {
+          var btn = document.createElement('button');
+          btn.className = 'nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-white/70 hover:text-white text-sm font-medium transition';
+          btn.setAttribute('data-section', item.section);
+          var badgeHtml = '';
+          if (item.badgeId) {
+            badgeHtml = '<span id="' + item.badgeId + '" class="hidden ml-auto min-w-5 h-5 px-1 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold leading-none"></span>';
+          }
+          btn.innerHTML = '<i class="fas ' + item.icon + ' w-4 text-center flex-shrink-0 text-xs"></i><span>' + escHtml(item.label) + '</span>' + badgeHtml;
+          btn.onclick = function () { loadSection(item.section); if (window.innerWidth < 768) closeSidebar(); };
+          nav.appendChild(btn);
+        });
+      });
+    }
+    function loadSection(sectionId) {
+      showSection(sectionId);
+      // BUG FIX #3: Sebelumnya semua kondisi menggunakan `if` tunggal (bukan else-if),
+      // sehingga setiap pemanggilan loadSection() selalu mengevaluasi semua 27 kondisi
+      // meskipun sudah cocok di baris pertama. Diganti ke else-if chain agar eksekusi
+      // berhenti segera setelah kondisi yang cocok ditemukan.
+      if      (sectionId === 'section-admin-overview')        loadAdminStats();
+      else if (sectionId === 'section-manajemen-anggota')     loadAnggota();
+      else if (sectionId === 'section-admin-produk')          loadProdukAdmin();
+      else if (sectionId === 'section-admin-cicilan')         loadAllCicilan();
+      else if (sectionId === 'section-admin-verifikasi-bayar')loadVerifikasiPembayaran();
+      else if (sectionId === 'section-admin-laporan')         loadLaporan();
+      else if (sectionId === 'section-admin-pengumuman')      loadPengumumanAdmin();
+      else if (sectionId === 'section-admin-pengaturan')      loadPengaturan();
+      else if (sectionId === 'section-admin-simpanan')        loadSimpananAdmin();
+      else if (sectionId === 'section-admin-poin')            loadPoinAdmin();
+      else if (sectionId === 'section-admin-tukar-poin')      loadAdminTukarPoin();
+      else if (sectionId === 'section-admin-voucher')         loadAdminVoucher();
+      else if (sectionId === 'section-admin-program-voucher') loadAdminProgramVoucher();
+      else if (sectionId === 'section-voucher-promo')         loadVoucherPromo();
+      else if (sectionId === 'section-admin-analitik')        loadAnalitik();
+      else if (sectionId === 'section-admin-roles')           loadRoleManagement();
+      else if (sectionId === 'section-admin-wa-ekspor')       loadWaEkspor();
+      else if (sectionId === 'section-anggota-overview')      loadAnggotaStats();
+      else if (sectionId === 'section-profil')                loadProfil();
+      else if (sectionId === 'section-keranjang')             renderKeranjang();
+      else if (sectionId === 'section-cicilan-saya')          loadCicilanSaya();
+      else if (sectionId === 'section-riwayat-transaksi')     loadAllTransaksi();
+      else if (sectionId === 'section-simpanan-saya')         loadSimpananSaya();
+      else if (sectionId === 'section-poin-saya')             loadPoinSaya();
+      else if (sectionId === 'section-voucher-saya')          loadVoucherSaya();
+      else if (sectionId === 'section-wishlist')              loadWishlist();
+    }
+  </script>

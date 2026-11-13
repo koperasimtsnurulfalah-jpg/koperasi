@@ -1,0 +1,2976 @@
+<script>
+    function initDashboard() {
+      var user = APP.user;
+      // BUG FIX #2 & #7: Sebelumnya cek role hanya membandingkan dengan string literal
+      // 'Admin', sehingga Super_Admin, Bendahara, dan Operator salah diarahkan ke
+      // section-anggota-overview dan bottom nav member dibangun untuk mereka.
+      // Gunakan array ADMIN_ROLES_FE yang sama persis dengan yang ada di buildSidebar().
+      var ADMIN_ROLES_FE = ['Super_Admin', 'Admin', 'Bendahara', 'Operator'];
+      var isAdminRole = ADMIN_ROLES_FE.indexOf(user.role) !== -1;
+      muatKeranjang_();
+      document.getElementById('sb-nama').textContent = user.nama;
+      document.getElementById('sb-role').textContent = user.role;
+      setAvatarEl('sb-avatar-wrap', user.nama, user.foto, 'text-white font-bold text-sm');
+      setAvatarEl('hd-avatar-wrap', user.nama, user.foto, 'text-primary-700 font-bold text-sm');
+      buildSidebar(user.role);
+      showView('view-dashboard');
+      if (isAdminRole) {
+        loadSection('section-admin-overview');
+      } else {
+        loadSection('section-anggota-overview');
+      }
+      loadLandingData();
+      loadNotifikasi();
+      if (APP.notifInterval) clearInterval(APP.notifInterval);
+      APP.notifInterval = setInterval(loadNotifikasi, 5 * 60 * 1000);
+      initDarkMode();
+      // BUG FIX #7: bottom nav dan wishlist hanya untuk role non-admin.
+      // Sebelumnya `user.role !== 'Admin'` menyebabkan Super_Admin/Bendahara/Operator
+      // masuk ke blok ini dan mendapat bottom nav member, bukan admin.
+      if (!isAdminRole) {
+        buildBottomNav();
+        loadWishlistIds(function () { updateAllWishlistBtns(); });
+      }
+    }
+    function loadNotifikasi() {
+      if (!APP.token) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) return;
+          renderNotifikasi(res.data, res.unread);
+        })
+        .withFailureHandler(function () { })
+        .getNotifikasiku(APP.token);
+    }
+    function renderNotifikasi(data, unread) {
+      var badge = document.getElementById('notif-badge');
+      var list = document.getElementById('notif-list');
+      if (badge) {
+        badge.textContent = unread > 9 ? '9+' : String(unread);
+        badge.classList.toggle('hidden', unread === 0);
+      }
+      if (!list) return;
+      if (!data || !data.length) {
+        list.innerHTML = '<div class="px-4 py-8 text-center text-gray-400 text-xs"><i class="fas fa-bell-slash text-2xl text-gray-200 block mb-2"></i>Belum ada notifikasi</div>';
+        return;
+      }
+      var tipeIcon = { SUKSES: 'fa-check-circle text-green-500', PERINGATAN: 'fa-exclamation-triangle text-amber-500', INFO: 'fa-info-circle text-blue-500', SISTEM: 'fa-cog text-gray-500' };
+      list.innerHTML = data.map(function (n) {
+        var icon = tipeIcon[n.Tipe] || 'fa-bell text-gray-400';
+        return '<div class="notif-item ' + (n.Dibaca !== 'Ya' ? 'unread' : '') + '" onclick="tandaiBacaNotif(\'' + escHtml(n.ID_Notif) + '\')">' +
+          '<div class="w-8 h-8 flex-shrink-0 rounded-full bg-gray-100 flex items-center justify-center"><i class="fas ' + icon + ' text-xs"></i></div>' +
+          '<div class="min-w-0"><p class="text-xs font-semibold text-gray-800 leading-tight">' + escHtml(n.Judul) + '</p>' +
+          '<p class="text-xs text-gray-500 mt-0.5 leading-snug">' + escHtml(n.Pesan) + '</p>' +
+          '<p class="text-xs text-gray-300 mt-1">' + escHtml(n.Tgl_Buat || '') + '</p></div></div>';
+      }).join('');
+    }
+    function toggleNotifPanel() {
+      var panel = document.getElementById('notif-panel');
+      if (panel.classList.contains('open')) { closeNotifPanel(); return; }
+      panel.classList.add('open');
+      loadNotifikasi();
+      setTimeout(function () {
+        document.addEventListener('click', closeNotifOnOutside);
+      }, 10);
+    }
+    function closeNotifPanel() {
+      document.getElementById('notif-panel').classList.remove('open');
+      document.removeEventListener('click', closeNotifOnOutside);
+    }
+    function closeNotifOnOutside(e) {
+      var panel = document.getElementById('notif-panel');
+      var bell = document.getElementById('btn-bell');
+      if (!panel.contains(e.target) && !bell.contains(e.target)) closeNotifPanel();
+    }
+    function tandaiBacaNotif(idNotif) {
+      if (!APP.token || !idNotif) return;
+      google.script.run
+        .withSuccessHandler(function () { loadNotifikasi(); })
+        .withFailureHandler(function () { })
+        .tandaiBacaNotifikasi(APP.token, idNotif);
+    }
+    function doTandaiSemuaBaca() {
+      if (!APP.token) return;
+      google.script.run
+        .withSuccessHandler(function () { loadNotifikasi(); showToast('Semua notifikasi ditandai dibaca.', 'info'); })
+        .withFailureHandler(function () { })
+        .tandaiSemuaBacaNotifikasi(APP.token);
+    }
+    function loadAdminStats() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) return;
+          var d = res.data;
+          animateCount('st-total-anggota', d.totalAnggota || 0);
+          animateCount('st-aktif', d.aktif || 0);
+          animateCount('st-pending', d.pending || 0);
+          animateCount('st-total-produk', d.totalProduk || 0);
+          animateCount('st-total-trx', d.totalTrx || 0);
+          animateCount('st-trx-selesai', d.trxSelesai || 0);
+          animateCount('st-omzet', d.totalOmzet || 0, { format: formatRp });
+          var alert1 = document.getElementById('stok-kritis-alert');
+          if (alert1) {
+            if ((d.jumlahStokKritis || 0) > 0) {
+              alert1.classList.remove('hidden');
+              setText('stok-kritis-desc', d.jumlahStokKritis + ' produk hampir habis. Segera restock!');
+            } else { alert1.classList.add('hidden'); }
+          }
+          var alert2 = document.getElementById('cicilan-pending-alert');
+          if (alert2) {
+            if ((d.jumlahCicilanPending || 0) > 0) {
+              alert2.classList.remove('hidden');
+              setText('cicilan-pending-title', d.jumlahCicilanPending + ' Cicilan Menunggu Review');
+            } else { alert2.classList.add('hidden'); }
+          }
+          var badgePembayaran = document.getElementById('badge-pembayaran-pending');
+          if (badgePembayaran) {
+            var jmlPending = d.jumlahPembayaranPending || 0;
+            if (jmlPending > 0) {
+              badgePembayaran.textContent = jmlPending > 99 ? '99+' : String(jmlPending);
+              badgePembayaran.classList.remove('hidden');
+            } else {
+              badgePembayaran.classList.add('hidden');
+            }
+          }
+          var listEl = document.getElementById('list-anggota-terbaru');
+          if (listEl && d.anggotaTerbaru) {
+            if (!d.anggotaTerbaru.length) {
+              listEl.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">Belum ada anggota.</p>';
+            } else {
+              listEl.innerHTML = d.anggotaTerbaru.map(function (a) {
+                return '<div class="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">' +
+                  '<div class="flex items-center gap-2.5">' + avatarBox(a.Nama_Lengkap, a.Foto_Profil, 'w-8 h-8 bg-primary-100', 'text-primary-700 font-bold text-sm') +
+                  '<div><p class="text-sm font-semibold text-gray-700">' + escHtml(a.Nama_Lengkap || '—') + '</p><p class="text-xs text-gray-400">' + escHtml(a.Role || '—') + ' · ' + escHtml(a.Kelas_Jabatan || '—') + '</p></div></div>' +
+                  '<span class="text-xs px-2 py-0.5 rounded-full font-semibold ' + badgeStatus(a.Status) + '">' + escHtml(a.Status || '—') + '</span></div>';
+              }).join('');
+            }
+          }
+        })
+        .withFailureHandler(function (e) { showToast('Gagal memuat statistik: ' + e.message, 'error'); })
+        .getDashboardStats(APP.token);
+    }
+    function loadAnggotaStats() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) return;
+          var d = res.data;
+          setText('ov-greeting', salamWaktu_());
+          setText('ov-nama', APP.user ? APP.user.nama : '—');
+          setText('ov-role', APP.user ? APP.user.role : '—');
+          setText('ov-kelas', APP.user ? (APP.user.kelas || '') : '');
+          animateCount('ov-produk', d.totalProduk || 0);
+          animateCount('ov-trx-saya', d.totalTrxSaya || 0);
+          animateCount('ov-total-belanja', d.totalBelanjaQ || 0, { format: formatRp });
+          animateCount('ov-poin', d.saldoPoin || 0, { suffix: ' poin', format: formatPoin });
+          animateCount('ov-wishlist', d.jumlahWishlist || 0, { suffix: ' produk' });
+          animateCount('ov-sukarela', d.saldoSukarela || 0, { format: formatRp });
+        })
+        .withFailureHandler(function () {
+          setText('ov-greeting', salamWaktu_());
+          setText('ov-nama', APP.user ? APP.user.nama : '—');
+          setText('ov-role', APP.user ? APP.user.role : '—');
+          setText('ov-kelas', APP.user ? (APP.user.kelas || '') : '');
+        })
+        .getDashboardStats(APP.token);
+    }
+    function setText(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; }
+    // Terapkan logo koperasi ke semua placeholder ikon masjid
+    function applyLogoKoperasi(url) {
+      var targets = [
+        // [wrapId, iconId]
+        ['logo-navbar-wrap',      'logo-navbar-icon'],
+        ['logo-footer-wrap',      'logo-footer-icon'],
+        ['logo-sidebar-wrap',     'logo-sidebar-icon'],
+        ['cfg-logo-preview-wrap', 'cfg-logo-preview-icon'],
+        ['kartu-logo-wrap',       'kartu-logo-icon'],
+        // Logo di halaman auth
+        ['login-logo-wrap',       'login-logo-icon'],
+        ['register-logo-wrap',    'register-logo-icon'],
+        ['reset-pw-logo-wrap',    'reset-pw-logo-icon'],
+        ['otp-logo-wrap',         'otp-logo-icon'],
+        ['reg-success-logo-wrap', 'reg-success-logo-icon'],
+      ];
+      targets.forEach(function (t) {
+        var wrap = document.getElementById(t[0]);
+        var icon = document.getElementById(t[1]);
+        if (!wrap) return;
+        if (url) {
+          // Hapus ikon jika ada, lalu pasang gambar
+          if (icon) icon.style.display = 'none';
+          var existImg = wrap.querySelector('img.logo-kop-img');
+          if (!existImg) {
+            var img = document.createElement('img');
+            img.className = 'logo-kop-img w-full h-full object-cover';
+            img.alt = 'Logo Koperasi';
+            img.onerror = function () { this.style.display = 'none'; if (icon) icon.style.display = ''; };
+            wrap.appendChild(img);
+            existImg = img;
+          }
+          existImg.src = url;
+          existImg.style.display = '';
+        } else {
+          // Kembalikan ikon masjid
+          var existImg2 = wrap.querySelector('img.logo-kop-img');
+          if (existImg2) existImg2.style.display = 'none';
+          if (icon) icon.style.display = '';
+        }
+      });
+    }
+    function animateCount(id, target, opts) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      opts = opts || {};
+      var end = Number(target);
+      if (!isFinite(end)) end = 0;
+      var fmt = opts.format || function (v) { return String(v); };
+      var suffix = opts.suffix || '';
+      var dur = opts.duration || 650;
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce || dur <= 0) { el.textContent = fmt(end) + suffix; return; }
+      var startTs = null;
+      function step(ts) {
+        if (startTs === null) startTs = ts;
+        var p = Math.min((ts - startTs) / dur, 1);
+        var eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = fmt(Math.round(end * eased)) + suffix;
+        if (p < 1) { requestAnimationFrame(step); }
+        else { el.textContent = fmt(end) + suffix; }
+      }
+      requestAnimationFrame(step);
+    }
+    function formatPoin(n) {
+      var v = Math.round((Number(n) || 0) * 100) / 100;
+      return v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    }
+    function salamWaktu_() {
+      var h = new Date().getHours();
+      if (h < 11) return 'Selamat pagi,';
+      if (h < 15) return 'Selamat siang,';
+      if (h < 19) return 'Selamat sore,';
+      return 'Selamat malam,';
+    }
+    function badgeStatus(s) {
+      return { Aktif: 'badge-aktif', Pending: 'badge-pending', Nonaktif: 'badge-nonaktif', Dihapus: 'badge-nonaktif' }[s] || 'bg-gray-100 text-gray-500';
+    }
+    function badgeRole(r) {
+      return { Admin: 'badge-admin', Siswa: 'badge-siswa', Guru: 'badge-guru', Ortu_Wali: 'badge-ortu', Masyarakat: 'badge-masyarakat' }[r] || 'bg-gray-100 text-gray-500';
+    }
+    function loadLandingData() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.success) return;
+          var d = res.data;
+          if (d.pengaturan) {
+            setText('nav-nama', (d.pengaturan.nama_koperasi || 'Koperasi NF').split(' ').slice(-2).join(' '));
+            setText('hero-deskripsi', d.pengaturan.deskripsi || '');
+            setText('tentang-deskripsi', d.pengaturan.deskripsi || '');
+            setText('tentang-visi', d.pengaturan.visi || '');
+            setText('tentang-tahun', d.pengaturan.tahun_berdiri || '2020');
+            setText('tentang-anggota', (d.pengaturan.jumlah_anggota || '350') + '+');
+            setText('kontak-alamat', d.pengaturan.alamat || '—');
+            setText('kontak-email', d.pengaturan.email || '—');
+            setText('kontak-jam', d.pengaturan.jam_operasional || '—');
+            setText('stat-tahun', d.pengaturan.tahun_berdiri || '—');
+            setText('stat-anggota', d.pengaturan.jumlah_anggota ? (d.pengaturan.jumlah_anggota + '+') : '—');
+            var waDigits = (d.pengaturan.wa_admin ? String(d.pengaturan.wa_admin) : '').replace(/[^0-9]/g, '');
+            var waLokal = waDigits ? (waDigits.indexOf('62') === 0 ? '0' + waDigits.slice(2) : (waDigits.charAt(0) === '0' ? waDigits : '0' + waDigits)) : '';
+            var waIntl = waDigits ? (waDigits.charAt(0) === '0' ? '62' + waDigits.slice(1) : (waDigits.indexOf('62') === 0 ? waDigits : '62' + waDigits)) : '';
+            setText('kontak-wa', waLokal || '—');
+            var waUrl = waIntl ? 'https://wa.me/' + waIntl : '#';
+            var waEl = document.getElementById('wa-link-kontak'); if (waEl) waEl.href = waUrl;
+            var waFt = document.getElementById('wa-link-footer'); if (waFt) waFt.href = waUrl;
+            var emFt = document.getElementById('email-link-footer'); if (emFt) emFt.href = 'mailto:' + (d.pengaturan.email || '');
+            // Terapkan logo koperasi ke semua elemen
+            applyLogoKoperasi(d.pengaturan.foto_koperasi || '');
+          }
+          if (d.kategori) { APP.kategoriAll = d.kategori; }
+          if (d.produk) {
+            APP.produkAll = d.produk;
+            setText('stat-produk', d.produk.length + '+');
+            setText('tentang-produk', d.produk.length + '+');
+            renderKategoriTabs();
+            renderProdukGrid(APP.produkAll, 'landing');
+          }
+          if (d.pengumuman) renderPengumumanLanding(d.pengumuman);
+          document.getElementById('footer-year').textContent = new Date().getFullYear();
+        })
+        .withFailureHandler(function () { })
+        .getLandingData();
+    }
+    function renderPengumumanLanding(data) {
+      var wrapper = document.getElementById('pgm-publik-wrapper');
+      if (!wrapper) return;
+      if (!data || !data.length) { wrapper.innerHTML = ''; return; }
+      var priStrip = { MENDESAK: 'pgm-strip-mendesak', PENTING: 'pgm-strip-penting', BIASA: 'pgm-strip-biasa' };
+      var priBadge = { MENDESAK: 'pgm-badge-mendesak', PENTING: 'pgm-badge-penting', BIASA: 'pgm-badge-biasa' };
+      var priBadgeLabel = { MENDESAK: 'Mendesak', PENTING: 'Penting', BIASA: 'Info' };
+      var priBadgeIcon = { MENDESAK: 'fa-exclamation-circle', PENTING: 'fa-bell', BIASA: 'fa-info-circle' };
+      var header =
+        '<div class="text-center mb-8">' +
+        '<div class="inline-flex items-center gap-2 px-4 py-1.5 bg-primary-50 border border-primary-100 rounded-full mb-3">' +
+        '<i class="fas fa-bullhorn text-primary-600 text-xs"></i>' +
+        '<span class="text-xs font-bold text-primary-700 uppercase tracking-wide">Pengumuman</span>' +
+        '</div>' +
+        '<h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900">Informasi Terbaru</h2>' +
+        '<p class="text-sm text-gray-500 mt-2 max-w-lg mx-auto">Ikuti perkembangan terbaru dari Koperasi Nurul Falah</p>' +
+        '</div>';
+      var cards = data.map(function (p, idx) {
+        var pri = p.Prioritas || 'BIASA';
+        var tgl = p.Tgl_Posting || '—';
+        var penulis = p.Penulis || 'Admin';
+        var konten = escHtml(p.Konten || '');
+        var isLong = konten.length > 150;
+        return '<div class="pgm-landing-card" data-pgm-idx="' + idx + '">' +
+          '<div class="pgm-strip ' + (priStrip[pri] || 'pgm-strip-biasa') + '"></div>' +
+          '<div class="pgm-content">' +
+          '<div class="flex items-center justify-between mb-3">' +
+          '<span class="pgm-badge ' + (priBadge[pri] || 'pgm-badge-biasa') + '">' +
+          '<i class="fas ' + (priBadgeIcon[pri] || 'fa-info-circle') + '"></i>' +
+          (priBadgeLabel[pri] || 'Info') +
+          '</span>' +
+          '<span class="text-xs text-gray-400"><i class="far fa-clock mr-1"></i>' + escHtml(tgl) + '</span>' +
+          '</div>' +
+          '<h4 class="pgm-title">' + escHtml(p.Judul) + '</h4>' +
+          '<p class="pgm-text" id="pgm-text-' + idx + '">' + konten + '</p>' +
+          (isLong ? '<button class="text-xs text-primary-600 font-semibold mt-2 hover:text-primary-800 transition" onclick="event.stopPropagation();togglePgmText(' + idx + ',this)">Baca selengkapnya <i class="fas fa-chevron-down text-[9px] ml-0.5"></i></button>' : '') +
+          '<div class="pgm-meta">' +
+          '<span><i class="fas fa-user-edit mr-1"></i>' + escHtml(penulis) + '</span>' +
+          (p.Audiens && p.Audiens !== 'SEMUA' ? '<span><i class="fas fa-users mr-1"></i>' + escHtml(p.Audiens) + '</span>' : '<span><i class="fas fa-globe mr-1"></i>Semua</span>') +
+          '</div>' +
+          '</div>' +
+          '</div>';
+      }).join('');
+      var gridClass = data.length === 1 ? 'max-w-2xl mx-auto' : 'grid grid-cols-1 md:grid-cols-2 gap-4';
+      wrapper.innerHTML = header + '<div class="' + gridClass + '">' + cards + '</div>';
+    }
+    function togglePgmText(idx, btn) {
+      var el = document.getElementById('pgm-text-' + idx);
+      if (!el) return;
+      var expanded = el.classList.toggle('expanded');
+      btn.innerHTML = expanded
+        ? 'Tutup <i class="fas fa-chevron-up text-[9px] ml-0.5"></i>'
+        : 'Baca selengkapnya <i class="fas fa-chevron-down text-[9px] ml-0.5"></i>';
+    }
+    function renderKategoriTabs() {
+      var container = document.getElementById('tabs-kategori');
+      if (!container) return;
+      var html = '<button class="tab-kat active flex-shrink-0 px-4 py-2 border rounded-xl text-sm font-semibold" onclick="filterByKategori(\'\')"><i class="fas fa-th-large mr-1.5 text-xs"></i>Semua</button>';
+      html += '<button id="tab-cicilan" class="tab-kat flex-shrink-0 px-4 py-2 border rounded-xl text-sm font-semibold" onclick="toggleFilterCicilan(this)"><i class="fas fa-calendar-check mr-1.5 text-xs"></i>Bisa Cicil</button>';
+      APP.kategoriAll.forEach(function (k) {
+        html += '<button class="tab-kat flex-shrink-0 px-4 py-2 border rounded-xl text-sm font-semibold" onclick="filterByKategori(\'' + escHtml(k.ID_Kategori) + '\')">' +
+          '<i class="fas ' + escHtml(k.Ikon || 'fa-tag') + ' mr-1.5 text-xs"></i>' + escHtml(k.Nama) + '</button>';
+      });
+      container.innerHTML = html;
+    }
+    var _kategoriAktif = '';
+    var _filterCicilan = false;
+    function applyLandingFilter() {
+      var katId = _kategoriAktif;
+      var filtered = katId ? APP.produkAll.filter(function (p) { return p.ID_Kategori === katId; }) : APP.produkAll;
+      var inp = document.getElementById('search-input');
+      var search = ((inp && inp.value) || '').trim().toLowerCase();
+      if (search) filtered = filtered.filter(function (p) { return (p.Nama || '').toLowerCase().includes(search); });
+      if (_filterCicilan) filtered = filtered.filter(function (p) { return p.Tersedia_Cicilan === 'Ya'; });
+      renderProdukGrid(filtered, 'landing');
+    }
+    function toggleFilterCicilan(btn) {
+      _filterCicilan = !_filterCicilan;
+      if (_filterCicilan) {
+        // Aktifkan tab cicilan, nonaktifkan tab kategori lain
+        document.querySelectorAll('#tabs-kategori .tab-kat').forEach(function (b) { b.classList.remove('active'); });
+        if (btn) btn.classList.add('active');
+        _kategoriAktif = '';
+      } else {
+        if (btn) btn.classList.remove('active');
+        // Aktifkan kembali tab "Semua"
+        var allBtn = document.querySelector('#tabs-kategori .tab-kat');
+        if (allBtn) allBtn.classList.add('active');
+      }
+      applyLandingFilter();
+    }
+    function filterByKategori(katId) {
+      _filterCicilan = false;
+      var cicilanTab = document.getElementById('tab-cicilan');
+      if (cicilanTab) cicilanTab.classList.remove('active');
+      _kategoriAktif = katId || '';
+      document.querySelectorAll('#tabs-kategori .tab-kat').forEach(function (b) { b.classList.remove('active'); });
+      var allBtns = document.querySelectorAll('#tabs-kategori .tab-kat');
+      // +1 karena index-0 = "Semua", index-1 = "Cicilan", index-2+ = kategori
+      var idx = katId ? APP.kategoriAll.findIndex(function (k) { return k.ID_Kategori === katId; }) + 2 : 0;
+      if (allBtns[idx]) allBtns[idx].classList.add('active');
+      applyLandingFilter();
+    }
+    var debouncedFilterProduk = debounce(function () {
+      var spin = document.getElementById('search-spin'); if (spin) spin.classList.add('hidden');
+      applyLandingFilter();
+    }, 350);
+    document.addEventListener('DOMContentLoaded', function () {
+      var inp = document.getElementById('search-input');
+      if (inp) inp.addEventListener('input', function () {
+        var spin = document.getElementById('search-spin'); if (spin) spin.classList.remove('hidden');
+        debouncedFilterProduk();
+      });
+    });
+    function _wishlistLabelHtml(count) {
+      count = Number(count) || 0;
+      if (count > 0) return '<i class="fas fa-heart text-red-500"></i><span class="text-red-500 font-medium">' + count + ' anggota menyimpan</span>';
+      return '<i class="fas fa-heart text-gray-300"></i><span class="text-gray-400">Belum disimpan anggota</span>';
+    }
+    function _updateWishlistCountUI(idProduk, delta) {
+      var newCount = null;
+      var p = (APP.produkAll || []).find(function (x) { return x.ID_Produk === idProduk; });
+      if (p) { newCount = Math.max(0, (Number(p.Wishlist_Count) || 0) + delta); p.Wishlist_Count = newCount; }
+      var els = document.querySelectorAll('[data-wlcount-id]');
+      for (var i = 0; i < els.length; i++) {
+        if (els[i].getAttribute('data-wlcount-id') === idProduk && newCount !== null) {
+          els[i].innerHTML = _wishlistLabelHtml(newCount);
+        }
+      }
+    }
+    function renderProdukGrid(produkList, mode) {
+      var grid = document.getElementById('produk-grid');
+      var empty = document.getElementById('empty-state');
+      if (!grid) return;
+      var produk = (produkList || []).filter(function (p) { return p.ID_Produk; });
+      if (!produk.length) { grid.innerHTML = ''; if (empty) empty.classList.remove('hidden'); return; }
+      if (empty) empty.classList.add('hidden');
+      var loggedIn = !!APP.token;
+      var isAnggota = loggedIn && APP.user && APP.user.role !== 'Admin';
+      var threshold = 5;
+      grid.innerHTML = produk.map(function (p) {
+        var stok = Number(p.Stok) || 0;
+        var habis = stok === 0;
+        var kritis = !habis && stok < threshold;
+        var wlCount = Number(p.Wishlist_Count) || 0;
+        var katNama = (APP.kategoriAll.find(function (k) { return k.ID_Kategori === p.ID_Kategori; }) || {}).Nama || '—';
+        var img = p.Gambar_URL ? '<img src="' + escHtml(driveThumb(p.Gambar_URL)) + '" class="w-full h-44 object-cover" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" loading="lazy"/><div class="img-placeholder" style="display:none"><i class="fas fa-box text-3xl text-primary-300"></i></div>' :
+          '<div class="img-placeholder"><i class="fas fa-box text-3xl text-primary-300"></i></div>';
+        var stokBadge = habis
+          ? '<span class="absolute bottom-2 left-2 bg-gray-800/70 text-white text-xs font-bold px-2 py-0.5 rounded-full">Habis</span>'
+          : (kritis ? '<span class="absolute bottom-2 left-2 bg-red-500/90 text-white text-xs font-bold px-2 py-0.5 rounded-full">Stok menipis</span>' : '');
+        var inWL = isAnggota && isInWishlist(p.ID_Produk);
+        var wishlistBtn = isAnggota
+          ? '<button class="wishlist-btn ' + (inWL ? 'active' : '') + '" data-wishlist-id="' + escHtml(p.ID_Produk) + '" onclick="event.stopPropagation();toggleWishlistUI(\'' + escHtml(p.ID_Produk) + '\',this)" aria-label="' + (inWL ? 'Hapus dari' : 'Tambah ke') + ' wishlist">' +
+          '<i class="fas fa-heart"></i></button>'
+          : '';
+        return '<div class="card-product bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100 cursor-pointer" onclick="openModalProduk(\'' + escHtml(p.ID_Produk) + '\')">' +
+          '<div class="relative h-44 overflow-hidden">' + img +
+          (p.Tersedia_Cicilan === 'Ya' ? '<div class="badge-cicilan absolute top-2 left-2 text-white text-xs font-bold px-2 py-0.5 rounded-full">Cicilan</div>' : '') +
+          wishlistBtn + stokBadge + '</div>' +
+          '<div class="p-3.5">' +
+          '<p class="text-xs text-primary-600 font-semibold mb-0.5">' + escHtml(katNama) + '</p>' +
+          '<h3 class="font-bold text-gray-800 text-sm leading-snug mb-1 line-clamp-2">' + escHtml(p.Nama) + '</h3>' +
+          '<p class="text-xs text-gray-400 line-clamp-1 mb-2">' + escHtml(p.Deskripsi || 'Produk koperasi berkualitas.') + '</p>' +
+          '<div class="flex items-center gap-1 text-[11px] mb-2" data-wlcount-id="' + escHtml(p.ID_Produk) + '" title="Jumlah anggota yang menyimpan produk ini ke wishlist">' + _wishlistLabelHtml(wlCount) + '</div>' +
+          '<div class="flex items-end justify-between">' +
+          '<div><div class="font-extrabold text-primary-700 text-base">' + formatRp(p.Harga_Tunai) + '</div>' +
+          (p.Tersedia_Cicilan === 'Ya' ? '<div class="text-xs text-accent-600 font-medium">' + formatRp(p.Harga_Cicilan_Perbulan) + '/bln</div>' : '') + '</div>' +
+          '<span class="text-xs text-gray-400">' + (habis ? '<span class="text-red-400 font-semibold">Habis</span>' : 'Stok: ' + stok) + '</span>' +
+          '</div></div></div>';
+      }).join('');
+      if (isAnggota) updateAllWishlistBtns();
+    }
+    function openModalProduk(idProduk) {
+      var p = APP.produkAll.find(function (pr) { return pr.ID_Produk === idProduk; });
+      if (!p) return;
+      APP.selectedProdukId = idProduk;
+      var kat = (APP.kategoriAll.find(function (k) { return k.ID_Kategori === p.ID_Kategori; }) || {}).Nama || '—';
+      setText('modal-kategori', kat);
+      setText('modal-nama', p.Nama);
+      setText('modal-deskripsi', p.Deskripsi || 'Produk koperasi berkualitas.');
+      setText('modal-harga', formatRp(p.Harga_Tunai));
+      var stok = Number(p.Stok) || 0;
+      var stokEl = document.getElementById('modal-stok');
+      if (stokEl) { stokEl.textContent = stok > 0 ? stok + ' pcs' : 'Habis'; stokEl.className = 'font-semibold text-sm ' + (stok > 0 ? 'text-green-600' : 'text-red-500'); }
+      var wlCountEl = document.getElementById('modal-wishlist-count');
+      if (wlCountEl) { wlCountEl.setAttribute('data-wlcount-id', idProduk); wlCountEl.innerHTML = _wishlistLabelHtml(Number(p.Wishlist_Count) || 0); }
+      var ciclBdg = document.getElementById('modal-badge-cicilan');
+      var ciclInfo = document.getElementById('modal-cicilan-info');
+      var tenorSel = document.getElementById('tenor-selector');
+      var tenorSum = document.getElementById('tenor-summary');
+      if (p.Tersedia_Cicilan === 'Ya') {
+        if (ciclInfo) ciclInfo.classList.remove('hidden');
+        if (ciclBdg) ciclBdg.classList.remove('hidden');
+        var opsiCicilan = [];
+        try {
+          var raw = p.Opsi_Cicilan || p['Opsi_Cicilan'] || '';
+          if (raw && raw !== '[]') opsiCicilan = JSON.parse(raw);
+        } catch (e) { }
+        if (!opsiCicilan.length && Number(p.Harga_Cicilan_Perbulan) > 0 && Number(p.Tenor_Bulan) > 0) {
+          opsiCicilan = [{ tenor: Number(p.Tenor_Bulan), perbulan: Number(p.Harga_Cicilan_Perbulan) }];
+        }
+        opsiCicilan.sort(function (a, b) { return a.tenor - b.tenor; });
+        APP._opsiCicilanAktif = opsiCicilan;
+        APP._tenorTerpilih = null;
+        if (tenorSel) {
+          tenorSel.innerHTML = opsiCicilan.map(function (o, i) {
+            return '<button type="button" class="tenor-pill" data-tenor="' + o.tenor + '" data-perbulan="' + o.perbulan + '" ' +
+              'onclick="pilihTenor(this,' + o.tenor + ',' + o.perbulan + ')">' +
+              o.tenor + ' bln</button>';
+          }).join('');
+        }
+        if (tenorSum) tenorSum.classList.add('hidden');
+        if (opsiCicilan.length === 1 && tenorSel) {
+          var firstPill = tenorSel.querySelector('.tenor-pill');
+          if (firstPill) pilihTenor(firstPill, opsiCicilan[0].tenor, opsiCicilan[0].perbulan);
+        }
+      } else {
+        if (ciclInfo) ciclInfo.classList.add('hidden');
+        if (ciclBdg) ciclBdg.classList.add('hidden');
+        APP._opsiCicilanAktif = [];
+        APP._tenorTerpilih = null;
+      }
+      var imgWrap = document.getElementById('modal-img-wrap');
+      if (imgWrap) {
+        imgWrap.innerHTML = p.Gambar_URL
+          ? '<img src="' + escHtml(driveThumb(p.Gambar_URL)) + '" class="w-full h-full object-cover" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"/><div class="img-placeholder" style="display:none"><i class="fas fa-box text-4xl text-primary-300"></i></div>'
+          : '<div class="img-placeholder"><i class="fas fa-box text-4xl text-primary-300"></i></div>';
+      }
+      var loggedIn = !!APP.token;
+      var isAnggota = loggedIn && APP.user && APP.user.role !== 'Admin';
+      var habis = stok === 0;
+      var btnCart = document.getElementById('btn-tambah-keranjang');
+      var btnCic = document.getElementById('btn-ajukan-cicilan-modal');
+      var hint = document.getElementById('modal-action-hint');
+      if (btnCart) { btnCart.classList.toggle('hidden', !loggedIn || habis); btnCart.disabled = habis; }
+      if (btnCic) { btnCic.classList.toggle('hidden', !loggedIn || p.Tersedia_Cicilan !== 'Ya'); }
+      if (hint) { hint.textContent = loggedIn ? '' : 'Login sebagai anggota untuk bertransaksi.'; }
+      var btnWL = document.getElementById('btn-wishlist-modal');
+      if (btnWL) {
+        if (isAnggota) {
+          btnWL.classList.remove('hidden');
+          btnWL.classList.toggle('active', isInWishlist(idProduk));
+          btnWL.setAttribute('data-wishlist-id', idProduk);
+        } else {
+          btnWL.classList.add('hidden');
+        }
+      }
+      var rekWrap = document.getElementById('modal-rekomendasi-wrap');
+      if (rekWrap) {
+        if (isAnggota) { rekWrap.classList.remove('hidden'); loadRekomendasi(idProduk); }
+        else { rekWrap.classList.add('hidden'); }
+      }
+      var modal = document.getElementById('modal-produk');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeModalProduk() {
+      var modal = document.getElementById('modal-produk');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+    function tambahKeKeranjang() {
+      var idProduk = APP.selectedProdukId;
+      var p = APP.produkAll.find(function (pr) { return pr.ID_Produk === idProduk; });
+      if (!p) return;
+      var stok = Number(p.Stok) || 0;
+      if (stok === 0) { showToast('Stok produk ini habis.', 'error'); return; }
+      var idx = APP.keranjang.findIndex(function (i) { return i.id_produk === idProduk; });
+      if (idx >= 0) {
+        if (APP.keranjang[idx].jumlah >= stok) { showToast('Stok tidak mencukupi.', 'warning'); return; }
+        // BUG FIX #10: Saat item SUDAH ADA, jumlah jenis produk tidak bertambah
+        // sehingga check MAX_KERANJANG_ITEMS tidak relevan di sini (yang dibatasi
+        // adalah jumlah jenis produk, bukan quantity). Check ini dihapus untuk item existing.
+        APP.keranjang[idx].jumlah++;
+        APP.keranjang[idx].subtotal = APP.keranjang[idx].jumlah * APP.keranjang[idx].harga;
+      } else {
+        // BUG FIX #10: Gunakan >= (bukan >) agar batas MAX_KERANJANG_ITEMS tepat.
+        // Sebelumnya '> MAX_KERANJANG_ITEMS' memperbolehkan tepat MAX+1 item.
+        if (APP.keranjang.length >= MAX_KERANJANG_ITEMS) {
+          showToast('Maksimal ' + MAX_KERANJANG_ITEMS + ' jenis produk di keranjang.', 'warning');
+          return;
+        }
+        APP.keranjang.push({ id_produk: idProduk, nama: p.Nama, harga: Number(p.Harga_Tunai) || 0, jumlah: 1, subtotal: Number(p.Harga_Tunai) || 0 });
+      }
+      updateCartBadge();
+      // BUG FIX #12: Jika section keranjang sedang ditampilkan, refresh tampilannya
+      // agar item yang baru ditambahkan langsung terlihat tanpa perlu navigasi ulang.
+      var sectionKeranjang = document.getElementById('section-keranjang');
+      if (sectionKeranjang && !sectionKeranjang.classList.contains('hidden')) renderKeranjang();
+      showToast(escHtml(p.Nama) + ' ditambahkan ke keranjang.', 'success');
+      closeModalProduk();
+    }
+    function tambahKeranjangRek(idProduk) {
+      var p = APP.produkAll.find(function (pr) { return pr.ID_Produk === idProduk; });
+      if (!p) { showToast('Produk tidak ditemukan.', 'error'); return; }
+      addToKeranjang({ id_produk: p.ID_Produk, nama: p.Nama || '', harga: Number(p.Harga_Tunai) || 0 });
+    }
+    function addToKeranjang(item) {
+      if (!APP.token) { showToast('Login terlebih dahulu untuk berbelanja.', 'warning'); return; }
+      var p = APP.produkAll.find(function (pr) { return pr.ID_Produk === item.id_produk; });
+      var stok = p ? (Number(p.Stok) || 0) : 0;
+      if (stok === 0) { showToast('Stok produk ini habis.', 'error'); return; }
+      var idx = APP.keranjang.findIndex(function (i) { return i.id_produk === item.id_produk; });
+      if (idx >= 0) {
+        // BUG FIX #9: Sebelumnya tidak ada cek stok saat item sudah ada, sehingga
+        // quantity bisa melebihi stok tersedia lewat jalur addToKeranjang.
+        if (APP.keranjang[idx].jumlah >= stok) { showToast('Stok tidak mencukupi.', 'warning'); return; }
+        // BUG FIX #10: Hapus check MAX_KERANJANG_ITEMS untuk item existing — jumlah
+        // jenis produk tidak berubah saat menambah quantity item yang sudah ada.
+        APP.keranjang[idx].jumlah++;
+        APP.keranjang[idx].subtotal = APP.keranjang[idx].jumlah * APP.keranjang[idx].harga;
+      } else {
+        // BUG FIX #10: Gunakan >= (bukan >) agar batas MAX_KERANJANG_ITEMS tepat.
+        if (APP.keranjang.length >= MAX_KERANJANG_ITEMS) {
+          showToast('Maksimal ' + MAX_KERANJANG_ITEMS + ' jenis produk di keranjang.', 'warning');
+          return;
+        }
+        APP.keranjang.push({ id_produk: item.id_produk, nama: item.nama, harga: item.harga || 0, jumlah: 1, subtotal: item.harga || 0 });
+      }
+      updateCartBadge();
+      showToast(escHtml(item.nama) + ' ditambahkan ke keranjang.', 'success');
+    }
+    function _cartKey() {
+      return 'kop_keranjang_' + ((APP.user && APP.user.id) ? APP.user.id : 'guest');
+    }
+    function updateCartBadge() {
+      var total = APP.keranjang.reduce(function (s, i) { return s + (Number(i.jumlah) || 0); }, 0);
+      var badge = document.getElementById('cart-badge');
+      if (badge) { badge.textContent = total > 99 ? '99+' : String(total); badge.classList.toggle('hidden', total === 0); }
+      simpanKeranjang_();
+    }
+    function simpanKeranjang_() {
+      try { localStorage.setItem(_cartKey(), JSON.stringify(APP.keranjang)); } catch (e) { }
+    }
+    function muatKeranjang_() {
+      var loaded = [];
+      try {
+        var data = localStorage.getItem(_cartKey());
+        if (data) {
+          var parsed = JSON.parse(data);
+          if (Array.isArray(parsed)) {
+            loaded = parsed.filter(function (it) { return it && it.id_produk; }).map(function (it) {
+              var qty = Math.max(1, parseInt(it.jumlah, 10) || 1);
+              var harga = Number(it.harga) || 0;
+              return { id_produk: String(it.id_produk), nama: String(it.nama || ''), harga: harga, jumlah: qty, subtotal: harga * qty };
+            });
+          }
+        }
+      } catch (e) { loaded = []; }
+      APP.keranjang = loaded;
+      updateCartBadge();
+    }
+    function resetFilter() {
+      _kategoriAktif = '';
+      _filterCicilan = false;
+      var inp = document.getElementById('search-input'); if (inp) inp.value = '';
+      document.querySelectorAll('#tabs-kategori .tab-kat').forEach(function (b, i) { b.classList.toggle('active', i === 0); });
+      applyLandingFilter();
+    }
+    function scrollToProduk() { var el = document.getElementById('produk'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }
+    function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function renderKeranjang() {
+      var kosong = document.getElementById('keranjang-kosong');
+      var isi = document.getElementById('keranjang-isi');
+      if (!APP.keranjang.length) {
+        if (kosong) kosong.classList.remove('hidden');
+        if (isi) isi.classList.add('hidden');
+        return;
+      }
+      if (kosong) kosong.classList.add('hidden');
+      if (isi) isi.classList.remove('hidden');
+      var produkLoaded = !!(APP.produkAll && APP.produkAll.length);
+      var list = document.getElementById('list-keranjang');
+      // BUG FIX #3: 'total' sebelumnya menghitung SEMUA item non-blocking termasuk yang
+      // tidak di-check, sehingga subtotal/total di UI tidak sesuai jumlah item terpilih.
+      // Sekarang 'total' hanya menghitung item yang (!blocking && isChecked).
+      var total = 0, jmlBeli = 0, jmlTotal = 0, adaMasalah = false;
+      var checkedCount = 0;
+      
+      // BUG FIX #7: Mutasi item (jumlah, subtotal) dilakukan di dalam .map() lalu
+      // simpanKeranjang_() dipanggil setelahnya. Jika produkAll belum load, harga lama
+      // dari localStorage akan tersimpan ulang. Pisahkan fase mutasi dari fase render HTML
+      // agar simpanKeranjang_() hanya dipanggil setelah mutasi beneran terjadi.
+      var itemStates = APP.keranjang.map(function (item) {
+        var p = produkLoaded ? APP.produkAll.find(function (pr) { return pr.ID_Produk === item.id_produk; }) : null;
+        if (p) { item.nama = p.Nama; item.harga = Number(p.Harga_Tunai) || 0; }
+        var stok = p ? (Number(p.Stok) || 0) : (produkLoaded ? 0 : 9999);
+        var unavailable = produkLoaded && !p;
+        var habis = produkLoaded && !!p && stok === 0;
+        if (produkLoaded && p && stok > 0 && item.jumlah > stok) item.jumlah = stok;
+        if (item.jumlah < 1) item.jumlah = 1;
+        item.subtotal = item.jumlah * item.harga;
+        var blocking = unavailable || habis;
+        var isChecked = !!(item.checked !== undefined ? item.checked : true);
+        return { item: item, p: p, stok: stok, blocking: blocking, isChecked: isChecked };
+      });
+      // Simpan setelah semua mutasi selesai (bukan di tengah .map() render)
+      if (produkLoaded) simpanKeranjang_();
+      
+      if (list) {
+        list.innerHTML = itemStates.map(function (state, idx) {
+          var item = state.item, p = state.p, stok = state.stok;
+          var blocking = state.blocking, isChecked = state.isChecked;
+          jmlTotal += item.jumlah;
+          if (blocking) {
+            adaMasalah = true;
+          } else {
+            // BUG FIX #3: Hanya tambahkan ke total jika item juga ter-check
+            if (isChecked) { total += item.subtotal; jmlBeli += item.jumlah; checkedCount++; }
+          }
+          
+          var img = (p && p.Gambar_URL)
+            ? '<img src="' + escHtml(driveThumb(p.Gambar_URL, 160)) + '" class="w-14 h-14 rounded-xl object-cover flex-shrink-0" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"/><div class="w-14 h-14 rounded-xl bg-primary-50 items-center justify-center flex-shrink-0" style="display:none"><i class="fas fa-box text-primary-300"></i></div>'
+            : '<div class="w-14 h-14 rounded-xl bg-primary-50 flex items-center justify-center flex-shrink-0"><i class="fas fa-box text-primary-300"></i></div>';
+          var statusLine = blocking
+            ? '<p class="text-xs text-red-500 font-semibold mt-0.5"><i class="fas fa-exclamation-circle mr-1"></i>' + (state.unavailable ? 'Produk tidak tersedia lagi' : 'Stok habis') + '</p>'
+            : '<p class="text-sm font-bold text-primary-700 mt-0.5">' + (isChecked ? formatRp(item.subtotal) : '<span class="text-gray-400 text-xs">Tidak dipilih</span>') + '</p>';
+          var qtyControl = blocking
+            ? '<button onclick="hapusItemKeranjang(' + idx + ')" class="px-3 h-8 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"><i class="fas fa-trash-alt"></i>Hapus</button>'
+            : '<div class="flex items-center gap-1.5">' +
+                '<button onclick="ubahQty(' + idx + ',-1)" ' + (item.jumlah <= 1 ? 'disabled' : '') + ' class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center font-bold transition disabled:opacity-40" aria-label="Kurangi jumlah">−</button>' +
+                '<span class="w-7 text-center font-bold text-sm tabular-nums">' + item.jumlah + '</span>' +
+                '<button onclick="ubahQty(' + idx + ',1)" ' + (item.jumlah >= stok ? 'disabled' : '') + ' class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center font-bold transition disabled:opacity-40" aria-label="Tambah jumlah">+</button>' +
+                '<button onclick="hapusItemKeranjang(' + idx + ')" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-400 hover:text-red-600 flex items-center justify-center transition ml-1" aria-label="Hapus item"><i class="fas fa-trash text-xs"></i></button>' +
+              '</div>';
+          var sisaBadge = (!blocking && stok > 0 && stok <= 5) ? '<span class="text-[10px] text-amber-500 font-semibold whitespace-nowrap">Sisa ' + stok + '</span>' : '';
+          
+          // BUG FIX #4: Sebelumnya <input> tidak memiliki data-idx, sehingga
+          // toggleItemCheckout(idx) menggunakan posisi DOM (checkboxes[idx]) yang tidak
+          // sinkron dengan index keranjang karena item blocking tidak punya checkbox.
+          // Sekarang data-idx menyimpan index keranjang asli agar selector bisa tepat.
+          var checkboxHtml = blocking
+            ? ''
+            : '<label class="item-checkbox-label">' +
+                '<input type="checkbox" class="item-checkbox" data-idx="' + idx + '" ' +
+                (isChecked ? 'checked' : '') + ' onchange="toggleItemCheckout(' + idx + ')"/>' +
+                '<i class="fas fa-check"></i>' +
+              '</label>';
+          
+          return '<div class="bg-white rounded-2xl p-3 shadow-sm border ' + (blocking ? 'border-red-200 bg-red-50/40' : 'border-gray-100') + ' flex items-center gap-3 fade-in">' +
+            '<div class="flex items-start gap-2 pt-1">' + checkboxHtml + '</div>' +
+            img +
+            '<div class="flex-1 min-w-0">' +
+              '<p class="font-semibold text-gray-800 text-sm leading-snug line-clamp-2">' + escHtml(item.nama || '(Tanpa nama)') + '</p>' +
+              '<p class="text-xs text-gray-400">' + formatRp(item.harga) + ' / pcs</p>' +
+              statusLine +
+            '</div>' +
+            '<div class="flex flex-col items-end gap-1.5 flex-shrink-0">' + qtyControl + sisaBadge + '</div>' +
+          '</div>';
+        }).join('');
+      }
+      
+      // Update tampilan summary
+      setText('cart-jml-txt', checkedCount);
+      setText('cart-subtotal', formatRp(total));
+      setText('cart-total-besar', formatRp(total));
+      
+      // Update tombol Pilih Semua
+      var pilihSemuaBtn = document.getElementById('btn-pilih-semua');
+      if (pilihSemuaBtn) {
+        var availableCount = itemStates.filter(function (s) { return !s.blocking; }).length;
+        if (availableCount > 0) {
+          var uncheckCount = availableCount - checkedCount;
+          pilihSemuaBtn.textContent = uncheckCount > 0 ? 'Pilih Semua' : 'Batal Pilih';
+          pilihSemuaBtn.classList.remove('hidden');
+        } else {
+          pilihSemuaBtn.classList.add('hidden');
+        }
+      }
+      
+      var warn = document.getElementById('cart-warning');
+      if (warn) warn.classList.toggle('hidden', !adaMasalah);
+      // BUG FIX #11: Sebelumnya tombol disabled total jika ada satu item blocking,
+      // padahal fitur "pilih item" memungkinkan user checkout item valid saja.
+      // Sekarang tombol hanya disabled jika tidak ada item valid yang ter-check.
+      var btn = document.getElementById('btn-lanjut-checkout');
+      if (btn) btn.disabled = checkedCount === 0;
+    }
+    function ubahQty(idx, delta) {
+      var item = APP.keranjang[idx];
+      if (!item) return;
+      var p = (APP.produkAll || []).find(function (pr) { return pr.ID_Produk === item.id_produk; });
+      var stok = p ? (Number(p.Stok) || 0) : Infinity;
+      var nextQ = (Number(item.jumlah) || 1) + delta;
+      if (nextQ < 1) nextQ = 1;
+      if (stok !== Infinity && stok > 0 && nextQ > stok) { nextQ = stok; showToast('Jumlah mencapai batas stok tersedia.', 'warning', 2500); }
+      item.jumlah = nextQ;
+      item.subtotal = item.jumlah * item.harga;
+      // BUG FIX #13: updateCartBadge() memanggil simpanKeranjang_(), dan renderKeranjang()
+      // juga memanggil simpanKeranjang_() (saat produkLoaded) → double write ke localStorage.
+      // Pisahkan: update badge saja (tanpa simpan), biarkan renderKeranjang() yang menyimpan.
+      _updateCartBadgeOnly_(); renderKeranjang();
+    }
+    function hapusItemKeranjang(idx) {
+      var it = APP.keranjang[idx];
+      APP.keranjang.splice(idx, 1);
+      // BUG FIX #13: sama seperti ubahQty — pisahkan badge update dari simpan.
+      _updateCartBadgeOnly_(); renderKeranjang();
+      if (it) showToast((it.nama || 'Item') + ' dihapus dari keranjang.', 'info', 2500);
+    }
+    // Helper: update cart badge tanpa menyimpan ke localStorage
+    function _updateCartBadgeOnly_() {
+      var total = APP.keranjang.reduce(function (s, i) { return s + (Number(i.jumlah) || 0); }, 0);
+      var badge = document.getElementById('cart-badge');
+      if (badge) { badge.textContent = total > 99 ? '99+' : String(total); badge.classList.toggle('hidden', total === 0); }
+    }
+    
+    // Toggle checkbox checkout untuk satu item
+    function toggleItemCheckout(idx) {
+      var item = APP.keranjang[idx];
+      if (!item) return;
+      // BUG FIX #4: Sebelumnya menggunakan checkboxes[idx] (posisi DOM) yang tidak
+      // sinkron dengan index keranjang karena item blocking tidak punya checkbox.
+      // Sekarang gunakan data-idx attribute untuk menemukan checkbox yang tepat.
+      var cb = document.querySelector('#list-keranjang .item-checkbox[data-idx="' + idx + '"]');
+      if (!cb) return;
+      item.checked = cb.checked;
+      renderKeranjang();
+    }
+    
+    // Pilih semua item yang tersedia
+    function pilihSemuaItemKeranjang() {
+      var btn = document.getElementById('btn-pilih-semua');
+      if (!btn) return;
+      // BUG FIX #8: .textContent tanpa .trim() bisa mengandung whitespace dari HTML
+      // sehingga perbandingan === 'Pilih Semua' bisa false sebelum renderKeranjang()
+      // pertama kali dipanggil (yang meng-set teks tanpa whitespace via textContent setter).
+      var pilihSemua = btn.textContent.trim() === 'Pilih Semua';
+      var produkLoaded = !!(APP.produkAll && APP.produkAll.length);
+      
+      APP.keranjang.forEach(function (item) {
+        var p = produkLoaded ? APP.produkAll.find(function (pr) { return pr.ID_Produk === item.id_produk; }) : null;
+        var stok = p ? (Number(p.Stok) || 0) : 9999;
+        var unavailable = produkLoaded && !p;
+        var habis = produkLoaded && !!p && stok === 0;
+        var blocking = unavailable || habis;
+        if (!blocking) item.checked = pilihSemua;
+      });
+      renderKeranjang();
+    }
+    
+    // Checkout hanya item yang terpilih
+    function pilihItemTerpilihCheckout() {
+      var itemTerpilih = APP.keranjang.filter(function (item) {
+        var p = (APP.produkAll || []).find(function (pr) { return pr.ID_Produk === item.id_produk; });
+        var stok = p ? (Number(p.Stok) || 0) : 9999;
+        var unavailable = !!(APP.produkAll && APP.produkAll.length && !p);
+        var habis = !!(APP.produkAll && APP.produkAll.length && !!p && stok === 0);
+        return !(unavailable || habis) && (item.checked !== false);
+      });
+      
+      if (!itemTerpilih.length) {
+        showToast('Pilih setidaknya satu produk yang tersedia untuk checkout.', 'warning', 3000);
+        return;
+      }
+      
+      // BUG FIX #5: filter() menghasilkan array baru tapi elemen-elemennya adalah
+      // REFERENSI ke objek yang sama di APP.keranjang. Mutasi di renderCheckout()
+      // (i.nama, i.harga, i.subtotal) akan bocor ke APP._keranjangAsli.
+      // Buat deep copy tiap item agar mutasi di checkout terisolasi.
+      var itemTerpilihCopy = itemTerpilih.map(function (item) {
+        return {
+          id_produk: item.id_produk,
+          nama: item.nama,
+          harga: item.harga,
+          jumlah: item.jumlah,
+          subtotal: item.subtotal,
+          checked: item.checked
+        };
+      });
+      
+      // Simpan keranjang asli SEBELUM mengganti APP.keranjang
+      APP._keranjangAsli = APP.keranjang;
+      APP.keranjang = itemTerpilihCopy;
+      
+      showSection('section-checkout');
+      renderCheckout();
+    }
+    
+    function konfirmasiKosongkanKeranjang() {
+      Swal.fire({ title: 'Kosongkan Keranjang?', text: 'Semua item akan dihapus.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, Kosongkan', cancelButtonText: 'Batal', confirmButtonColor: '#dc2626' })
+        .then(function (r) { if (r.isConfirmed) { APP.keranjang = []; APP._keranjangAsli = null; updateCartBadge(); renderKeranjang(); showToast('Keranjang dikosongkan.', 'info', 2500); } });
+    }
+    function renderCheckout() {
+      var produkLoaded = !!(APP.produkAll && APP.produkAll.length);
+      var subtotal = 0, jmlTotal = 0;
+      var items = document.getElementById('co-items');
+      var rows = APP.keranjang.map(function (i) {
+        var p = produkLoaded ? APP.produkAll.find(function (pr) { return pr.ID_Produk === i.id_produk; }) : null;
+        if (p) { i.nama = p.Nama; i.harga = Number(p.Harga_Tunai) || 0; }
+        if (i.jumlah < 1) i.jumlah = 1;
+        i.subtotal = i.jumlah * i.harga;
+        subtotal += i.subtotal; jmlTotal += i.jumlah;
+        var img = (p && p.Gambar_URL)
+          ? '<img src="' + escHtml(driveThumb(p.Gambar_URL, 120)) + '" class="w-10 h-10 rounded-lg object-cover flex-shrink-0" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"/><div class="w-10 h-10 rounded-lg bg-primary-50 items-center justify-center flex-shrink-0" style="display:none"><i class="fas fa-box text-primary-300 text-xs"></i></div>'
+          : '<div class="w-10 h-10 rounded-lg bg-primary-50 flex items-center justify-center flex-shrink-0"><i class="fas fa-box text-primary-300 text-xs"></i></div>';
+        return '<div class="px-5 py-3 flex items-center gap-3 text-sm">' + img +
+          '<div class="flex-1 min-w-0">' +
+          '<p class="text-gray-700 font-medium leading-snug line-clamp-2">' + escHtml(i.nama || '(Tanpa nama)') + '</p>' +
+          '<p class="text-xs text-gray-400">' + formatRp(i.harga) + ' × ' + i.jumlah + '</p>' +
+          '</div>' +
+          '<span class="font-semibold text-gray-700 flex-shrink-0">' + formatRp(i.subtotal) + '</span>' +
+          '</div>';
+      });
+      if (items) items.innerHTML = rows.join('');
+      // BUG FIX #2: simpanKeranjang_() TIDAK dipanggil di sini karena saat ini
+      // APP.keranjang = subset item terpilih (deep copy). Menyimpannya ke localStorage
+      // akan menghapus item-item yang tidak dipilih. localStorage diperbarui hanya
+      // oleh updateCartBadge() atau saat kembali ke keranjang penuh.
+      setText('co-jml-item', jmlTotal + ' item terpilih');
+      setText('co-subtotal', formatRp(subtotal));
+      var btn = document.getElementById('btn-checkout');
+      if (btn) btn.disabled = !APP.keranjang.length;
+      hapusVoucherCheckout();
+      _mountVoucherPickerCheckout();
+    }
+    function kembaliKeKeranjangDariCheckout() {
+      // BUG FIX #6: resetKeranjangFromCheckout() sebelumnya adalah orphan function
+      // (tidak pernah dipanggil). Logika restore-nya dipindahkan ke sini agar
+      // state checked items dari keranjang asli tetap terjaga saat kembali.
+      if (APP._keranjangAsli) {
+        // Sinkronkan nama/harga/subtotal yang mungkin ter-update di renderCheckout
+        // ke item yang sesuai di keranjang asli (karena itemTerpilih adalah deep copy)
+        APP.keranjang.forEach(function (coItem) {
+          for (var i = 0; i < APP._keranjangAsli.length; i++) {
+            if (APP._keranjangAsli[i].id_produk === coItem.id_produk) {
+              APP._keranjangAsli[i].nama = coItem.nama;
+              APP._keranjangAsli[i].harga = coItem.harga;
+              APP._keranjangAsli[i].jumlah = coItem.jumlah;
+              APP._keranjangAsli[i].subtotal = coItem.subtotal;
+              break;
+            }
+          }
+        });
+        APP.keranjang = APP._keranjangAsli;
+        APP._keranjangAsli = null;
+      }
+      loadSection('section-keranjang');
+    }
+    function getSubtotalCheckout_() {
+      return APP.keranjang.reduce(function (s, i) { return s + (Number(i.subtotal) || 0); }, 0);
+    }
+    function updateTotalCheckout_() {
+      var subtotal = getSubtotalCheckout_();
+      var diskon = (APP._voucherCheckout && APP._voucherCheckout.diskon) || 0;
+      if (diskon > subtotal) diskon = subtotal;
+      var total = Math.max(0, subtotal - diskon);
+      setText('co-subtotal', formatRp(subtotal));
+      setText('co-diskon', '−' + formatRp(diskon));
+      setText('co-total', formatRp(total));
+      var baris = document.getElementById('co-baris-diskon');
+      if (baris) baris.classList.toggle('hidden', diskon <= 0);
+      var hemat = document.getElementById('co-hemat');
+      if (hemat) {
+        if (diskon > 0) { hemat.textContent = 'Anda hemat ' + formatRp(diskon) + '!'; hemat.classList.remove('hidden'); }
+        else hemat.classList.add('hidden');
+      }
+    }
+    function terapkanVoucherCheckout() {
+      var inp = document.getElementById('co-voucher');
+      var msg = document.getElementById('co-voucher-msg');
+      if (!inp) return;
+      var kode = (inp.value || '').trim().toUpperCase();
+      if (!kode) {
+        if (msg) { msg.textContent = 'Masukkan kode voucher terlebih dahulu.'; msg.className = 'text-xs text-red-500 mt-2'; }
+        return;
+      }
+      if (!APP.keranjang || !APP.keranjang.length) {
+        if (msg) { msg.textContent = 'Keranjang kosong.'; msg.className = 'text-xs text-red-500 mt-2'; }
+        return;
+      }
+      var cachedVouchers = (APP._voucherData && APP._voucherData.aktif) || [];
+      var allVouchers = cachedVouchers.concat(
+        (APP._voucherData && APP._voucherData.terpakai) || [],
+        (APP._voucherData && APP._voucherData.kedaluwarsa) || []
+      );
+      var cachedV = null;
+      for (var cv = 0; cv < allVouchers.length; cv++) {
+        if (String(allVouchers[cv].kode || '').toUpperCase() === kode) { cachedV = allVouchers[cv]; break; }
+      }
+      if (cachedV) {
+        var tglExpStr = String(cachedV.tglExpired || '').trim();
+        if (tglExpStr) {
+          var expDate = _parseTglVoucherFE(tglExpStr);
+          if (expDate && expDate.getTime() < Date.now()) {
+            if (msg) {
+              msg.innerHTML =
+                '<span style="display:flex;align-items:flex-start;gap:6px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">' +
+                '<i class="fas fa-calendar-times" style="color:#dc2626;margin-top:1px;"></i>' +
+                '<span style="color:#991b1b;"><strong>Voucher kedaluwarsa.</strong> Voucher ini sudah tidak berlaku sejak <strong>' + escHtml(tglExpStr) + '</strong>. Silakan gunakan voucher lain yang masih aktif.</span>' +
+                '</span>';
+              msg.className = 'text-xs mt-2';
+            }
+            return;
+          }
+        }
+        var cachedStatus = String(cachedV.status || '').trim();
+        if (cachedStatus === 'Terpakai') {
+          if (msg) {
+            msg.innerHTML =
+              '<span style="display:flex;align-items:flex-start;gap:6px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">' +
+              '<i class="fas fa-ban" style="color:#dc2626;margin-top:1px;"></i>' +
+              '<span style="color:#991b1b;"><strong>Voucher sudah terpakai.</strong> Voucher ini sudah pernah digunakan sebelumnya.</span>' +
+              '</span>';
+            msg.className = 'text-xs mt-2';
+          }
+          return;
+        }
+        if (cachedStatus === 'Kedaluwarsa' || cachedStatus === 'Dibatalkan') {
+          if (msg) {
+            msg.innerHTML =
+              '<span style="display:flex;align-items:flex-start;gap:6px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">' +
+              '<i class="fas fa-times-circle" style="color:#dc2626;margin-top:1px;"></i>' +
+              '<span style="color:#991b1b;"><strong>Voucher tidak aktif.</strong> Status voucher: ' + escHtml(cachedStatus) + '. Silakan gunakan voucher lain.</span>' +
+              '</span>';
+            msg.className = 'text-xs mt-2';
+          }
+          return;
+        }
+      }
+      setLoading('btn-apply-voucher', true, '', '<i class="fas fa-check"></i>Pakai');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-apply-voucher', false, '', '<i class="fas fa-check"></i>Pakai');
+          if (!res.success) {
+            APP._voucherCheckout = null;
+            var errMsg = String(res.message || '');
+            var isExpired = errMsg.indexOf('kedaluwarsa') !== -1 || errMsg.indexOf('expired') !== -1;
+            if (msg) {
+              if (isExpired) {
+                msg.innerHTML =
+                  '<span style="display:flex;align-items:flex-start;gap:6px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">' +
+                  '<i class="fas fa-calendar-times" style="color:#dc2626;margin-top:1px;"></i>' +
+                  '<span style="color:#991b1b;"><strong>Voucher kedaluwarsa.</strong> ' + escHtml(errMsg) + ' Silakan gunakan voucher lain yang masih aktif.</span>' +
+                  '</span>';
+                msg.className = 'text-xs mt-2';
+              } else {
+                msg.textContent = errMsg;
+                msg.className = 'text-xs text-red-500 mt-2';
+              }
+            }
+            document.getElementById('co-voucher-applied').classList.add('hidden');
+            updateTotalCheckout_();
+            return;
+          }
+          var d = res.data;
+          APP._voucherCheckout = { kode: d.kode, diskon: d.diskon, nilai: d.nilai, expired: d.expired };
+          var box = document.getElementById('co-voucher-applied');
+          if (box) {
+            box.classList.remove('hidden');
+            setText('co-voucher-applied-kode', d.kode);
+            setText('co-voucher-applied-info', 'Diskon ' + formatRp(d.diskon) + ' · berlaku s/d ' + (d.expired || '—'));
+          }
+          var k = document.getElementById('co-voucher-kode');
+          if (k) k.textContent = '· ' + d.kode;
+          if (msg) { msg.textContent = 'Voucher diterapkan. Diskon ' + formatRp(d.diskon) + '.'; msg.className = 'text-xs text-amber-600 mt-2'; }
+          updateTotalCheckout_();
+          showToast('Voucher diterapkan!', 'success');
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-apply-voucher', false, '', '<i class="fas fa-check"></i>Pakai');
+          var errMsg = String(e && e.message ? e.message : 'Gagal validasi voucher.');
+          var isExpired = errMsg.indexOf('kedaluwarsa') !== -1 || errMsg.indexOf('expired') !== -1;
+          if (msg) {
+            if (isExpired) {
+              msg.innerHTML =
+                '<span style="display:flex;align-items:flex-start;gap:6px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">' +
+                '<i class="fas fa-calendar-times" style="color:#dc2626;margin-top:1px;"></i>' +
+                '<span style="color:#991b1b;"><strong>Voucher kedaluwarsa.</strong> ' + escHtml(errMsg) + '</span>' +
+                '</span>';
+              msg.className = 'text-xs mt-2';
+            } else {
+              msg.textContent = 'Gagal validasi: ' + errMsg;
+              msg.className = 'text-xs text-red-500 mt-2';
+            }
+          }
+        })
+        .validasiVoucher(APP.token, kode, _buildItemsForPreviewCheckout_());
+    }
+    function hapusVoucherCheckout() {
+      APP._voucherCheckout = null;
+      var inp = document.getElementById('co-voucher');
+      var box = document.getElementById('co-voucher-applied');
+      var msg = document.getElementById('co-voucher-msg');
+      var k = document.getElementById('co-voucher-kode');
+      if (inp) inp.value = '';
+      if (box) box.classList.add('hidden');
+      if (k) k.textContent = '';
+      if (msg) { msg.textContent = 'Punya voucher? Masukkan kodenya untuk dapat diskon.'; msg.className = 'text-xs text-gray-400 mt-2'; }
+      _renderVoucherPreview_('co-voucher-preview', { state: 'empty' });
+      var picker = document.getElementById('co-voucher-picker');
+      if (picker) {
+        var radios = picker.querySelectorAll('input[type=radio]');
+        var items = picker.querySelectorAll('.vp-item');
+        for (var i = 0; i < items.length; i++) items[i].classList.remove('selected');
+        for (var j = 0; j < radios.length; j++) {
+          if (String(radios[j].value || '') === '') {
+            radios[j].checked = true;
+            if (radios[j].closest) {
+              var parent = radios[j].closest('.vp-item');
+              if (parent) parent.classList.add('selected');
+            }
+            break;
+          }
+        }
+      }
+      updateTotalCheckout_();
+    }
+    function _vpEscAttr(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function renderVoucherPicker_(containerId, opts) {
+      var el = document.getElementById(containerId);
+      if (!el) return;
+      opts = opts || {};
+      var vouchers = Array.isArray(opts.vouchers) ? opts.vouchers : [];
+      var name = String(opts.name || ('vp_' + containerId));
+      var selected = String(opts.selectedKode || '');
+      var filter = opts.filterTipe ? String(opts.filterTipe).toUpperCase() : null;
+      var list = vouchers.filter(function (v) {
+        if (!v || !v.kode) return false;
+        if (!filter) return true;
+        var tipe = String(v.tipe || '').toUpperCase();
+        return tipe === filter;
+      });
+      var rows = [];
+      rows.push(
+        '<label class="vp-item' + (selected === '' ? ' selected' : '') + '" data-kode="">' +
+        '<input type="radio" name="' + _vpEscAttr(name) + '" value="" ' +
+        (selected === '' ? 'checked' : '') + ' aria-label="Tanpa voucher"/>' +
+        '<span class="vp-radio-mark" aria-hidden="true"></span>' +
+        '<span class="vp-content">' +
+        '<span class="vp-title">— Tanpa Voucher —</span>' +
+        '<span class="vp-meta">Lanjutkan transaksi tanpa diskon voucher.</span>' +
+        '</span>' +
+        '<i class="fas fa-check vp-check-icon" aria-hidden="true"></i>' +
+        '</label>'
+      );
+      if (!list.length) {
+        rows.push('<div class="vp-empty">Belum ada voucher aktif yang dapat dipakai.</div>');
+      } else {
+        list.forEach(function (v) {
+          var kode = String(v.kode);
+          var nilai = Number(v.nilai) || 0;
+          var tipe = String(v.tipe || '').toUpperCase();
+          var label = tipe === 'DISKON_ANGSURAN' ? 'Angsuran' : 'Pembelian';
+          var labelKls = tipe === 'DISKON_ANGSURAN'
+            ? 'bg-purple-100 text-purple-700 border border-purple-200'
+            : 'bg-blue-100 text-blue-700 border border-blue-200';
+          var exp = v.tglExpired ? ('Berlaku s/d ' + escHtml(v.tglExpired)) : '';
+          var isSel = (selected !== '' && selected === kode);
+          rows.push(
+            '<label class="vp-item' + (isSel ? ' selected' : '') + '" data-kode="' + _vpEscAttr(kode) + '">' +
+            '<input type="radio" name="' + _vpEscAttr(name) + '" value="' + _vpEscAttr(kode) + '" ' +
+            (isSel ? 'checked' : '') + ' aria-label="Pilih voucher ' + _vpEscAttr(kode) + '"/>' +
+            '<span class="vp-radio-mark" aria-hidden="true"></span>' +
+            '<span class="vp-content">' +
+            '<span class="vp-title"><code>' + escHtml(kode) + '</code>' +
+            '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ' + labelKls + '">' + label + '</span>' +
+            '<span class="text-[11px] font-bold text-amber-700">−' + formatRp(nilai) + '</span>' +
+            '</span>' +
+            (exp ? '<span class="vp-meta">' + exp + '</span>' : '') +
+            '</span>' +
+            '<i class="fas fa-check vp-check-icon" aria-hidden="true"></i>' +
+            '</label>'
+          );
+        });
+      }
+      el.innerHTML = rows.join('');
+      if (el._vpHandler) el.removeEventListener('change', el._vpHandler);
+      el._vpHandler = function (evt) {
+        var t = evt.target;
+        if (!t || t.tagName !== 'INPUT' || t.type !== 'radio') return;
+        var items = el.querySelectorAll('.vp-item');
+        for (var i = 0; i < items.length; i++) items[i].classList.remove('selected');
+        var parent = (t.closest ? t.closest('.vp-item') : t.parentNode);
+        if (parent && parent.classList) parent.classList.add('selected');
+        if (typeof opts.onChange === 'function') opts.onChange(String(t.value || ''));
+      };
+      el.addEventListener('change', el._vpHandler);
+    }
+    function getVoucherPickerValue_(containerId) {
+      var el = document.getElementById(containerId);
+      if (!el) return '';
+      var checked = el.querySelector('input[type=radio]:checked');
+      return checked ? String(checked.value || '') : '';
+    }
+    function _mountVoucherPickerCheckout() {
+      // Sembunyikan elemen picker lama (saat ini diganti dengan tombol modal)
+      var picker = document.getElementById('co-voucher-picker');
+      if (picker) picker.classList.add('hidden');
+      
+      var data = (APP._voucherData && APP._voucherData.aktif) || [];
+      var selected = (APP._voucherCheckout && APP._voucherCheckout.kode) || '';
+      renderVoucherPicker_('co-voucher-picker', {
+        vouchers: data,
+        selectedKode: selected,
+        name: 'kodeVoucher',
+        filterTipe: 'DISKON',
+        onChange: function (kode) {
+          var inp = document.getElementById('co-voucher');
+          if (inp) inp.value = kode;
+          _runValidasiVoucherPreviewCheckout_(kode);
+        }
+      });
+      _renderVoucherPreview_('co-voucher-preview', { state: 'empty' });
+      if (!APP._voucherData || !Array.isArray(APP._voucherData.aktif) || !APP._voucherData.aktif.length) {
+        if (typeof google !== 'undefined' && google && google.script && google.script.run && APP.token) {
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (res && res.success && res.data) {
+                APP._voucherData = res.data;
+                _mountVoucherPickerCheckout();
+              }
+            })
+            .withFailureHandler(function () { })
+            .getVoucherSaya(APP.token);
+        }
+      }
+    }
+    function _renderVoucherPreview_(containerId, opts) {
+      var el = document.getElementById(containerId);
+      if (!el) return;
+      opts = opts || {};
+      var state = String(opts.state || 'empty');
+      el.classList.remove('empty', 'loading', 'success', 'failure');
+      if (state === 'empty') {
+        el.classList.add('empty');
+        el.innerHTML = '';
+        return;
+      }
+      if (state === 'loading') {
+        el.classList.add('loading');
+        el.innerHTML =
+          '<span class="vp-preview-icon" aria-hidden="true"><i class="fas fa-spinner fa-spin"></i></span>' +
+          '<div class="vp-preview-body">' +
+          '<p class="vp-preview-title">Memvalidasi voucher…</p>' +
+          '</div>';
+        return;
+      }
+      if (state === 'success') {
+        var d = opts.data || {};
+        var diskon = Number(d.diskon) || 0;
+        var sb = Number(d.subtotal_berlaku) || 0;
+        var hasTidakBerlaku = Object.prototype.hasOwnProperty.call(d, 'subtotal_tidak_berlaku');
+        var hasJmlTagihan = Object.prototype.hasOwnProperty.call(d, 'jumlah_tagihan');
+        var metaRows = [
+          '<span>Subtotal berlaku: <strong>' + escHtml(formatRp(sb)) + '</strong></span>'
+        ];
+        if (hasTidakBerlaku) {
+          metaRows.push(
+            '<span>Subtotal tidak berlaku: <strong>' +
+            escHtml(formatRp(Number(d.subtotal_tidak_berlaku) || 0)) + '</strong></span>'
+          );
+        } else if (hasJmlTagihan) {
+          metaRows.push(
+            '<span>Jumlah tagihan: <strong>' +
+            escHtml(formatRp(Number(d.jumlah_tagihan) || 0)) + '</strong></span>'
+          );
+        }
+        el.classList.add('success');
+        el.innerHTML =
+          '<span class="vp-preview-icon" aria-hidden="true"><i class="fas fa-check"></i></span>' +
+          '<div class="vp-preview-body">' +
+          '<p class="vp-preview-title">Diskon ' + escHtml(formatRp(diskon)) + ' diterapkan' +
+          (d.kode ? ' <span style="font-weight:600;opacity:.85">(' + escHtml(d.kode) + ')</span>' : '') +
+          '</p>' +
+          '<div class="vp-preview-meta">' + metaRows.join('') + '</div>' +
+          '</div>';
+        return;
+      }
+      if (state === 'failure') {
+        var msg = String(opts.message || 'Voucher tidak dapat digunakan.');
+        var kodeErr = opts.kode_error ? String(opts.kode_error) : '';
+        el.classList.add('failure');
+        el.innerHTML =
+          '<span class="vp-preview-icon" aria-hidden="true"><i class="fas fa-times"></i></span>' +
+          '<div class="vp-preview-body">' +
+          '<p class="vp-preview-title">' + escHtml(msg) + '</p>' +
+          (kodeErr ? '<span class="vp-preview-code">[Kode: ' + escHtml(kodeErr) + ']</span>' : '') +
+          '</div>';
+      }
+    }
+    function _buildItemsForPreviewCheckout_() {
+      var keranjang = Array.isArray(APP.keranjang) ? APP.keranjang : [];
+      return keranjang.map(function (i) {
+        return {
+          id_produk: String(i.id_produk || ''),
+          jumlah: Number(i.jumlah) || 0,
+          subtotal: Number(i.subtotal) || 0
+        };
+      });
+    }
+    function _runValidasiVoucherPreviewCheckout_(kode) {
+      var k = String(kode || '').trim().toUpperCase();
+      if (!k) {
+        APP._voucherCheckout = null;
+        _renderVoucherPreview_('co-voucher-preview', { state: 'empty' });
+        var box = document.getElementById('co-voucher-applied');
+        if (box) box.classList.add('hidden');
+        var kEl = document.getElementById('co-voucher-kode');
+        if (kEl) kEl.textContent = '';
+        var msg = document.getElementById('co-voucher-msg');
+        if (msg) {
+          msg.textContent = 'Punya voucher? Masukkan kodenya untuk dapat diskon.';
+          msg.className = 'text-xs text-gray-400 mt-2';
+        }
+        if (typeof updateTotalCheckout_ === 'function') updateTotalCheckout_();
+        return;
+      }
+      if (!APP.keranjang || !APP.keranjang.length) {
+        APP._voucherCheckout = null;
+        _renderVoucherPreview_('co-voucher-preview', {
+          state: 'failure',
+          message: 'Keranjang kosong. Tambahkan produk sebelum memilih voucher.'
+        });
+        if (typeof updateTotalCheckout_ === 'function') updateTotalCheckout_();
+        return;
+      }
+      _renderVoucherPreview_('co-voucher-preview', { state: 'loading' });
+      if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+        return;
+      }
+      var items = _buildItemsForPreviewCheckout_();
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.success && res.data) {
+            var d = res.data;
+            APP._voucherCheckout = {
+              kode: d.kode,
+              diskon: Number(d.diskon) || 0,
+              nilai: Number(d.nilai) || 0,
+              expired: d.expired || ''
+            };
+            _renderVoucherPreview_('co-voucher-preview', { state: 'success', data: d });
+            var box = document.getElementById('co-voucher-applied');
+            if (box) {
+              box.classList.remove('hidden');
+              setText('co-voucher-applied-kode', d.kode);
+              setText('co-voucher-applied-info',
+                'Diskon ' + formatRp(d.diskon) + (d.expired ? ' · berlaku s/d ' + d.expired : ''));
+            }
+            var kEl2 = document.getElementById('co-voucher-kode');
+            if (kEl2) kEl2.textContent = '· ' + d.kode;
+            var msg2 = document.getElementById('co-voucher-msg');
+            if (msg2) {
+              msg2.textContent = 'Voucher diterapkan. Diskon ' + formatRp(d.diskon) + '.';
+              msg2.className = 'text-xs text-amber-600 mt-2';
+            }
+          } else {
+            APP._voucherCheckout = null;
+            _renderVoucherPreview_('co-voucher-preview', { state: 'empty' });
+            var box2 = document.getElementById('co-voucher-applied');
+            if (box2) box2.classList.add('hidden');
+            var kEl3 = document.getElementById('co-voucher-kode');
+            if (kEl3) kEl3.textContent = '';
+            var msg3 = document.getElementById('co-voucher-msg');
+            if (msg3) {
+              msg3.textContent = (res && res.message) || 'Voucher tidak dapat digunakan.';
+              msg3.className = 'text-xs text-red-500 mt-2';
+            }
+          }
+          if (typeof updateTotalCheckout_ === 'function') updateTotalCheckout_();
+        })
+        .withFailureHandler(function (e) {
+          APP._voucherCheckout = null;
+          _renderVoucherPreview_('co-voucher-preview', { state: 'empty' });
+          var msg4 = document.getElementById('co-voucher-msg');
+          if (msg4) {
+            msg4.textContent = 'Gagal validasi voucher: ' + ((e && e.message) || 'Kesalahan tidak diketahui');
+            msg4.className = 'text-xs text-red-500 mt-2';
+          }
+          if (typeof updateTotalCheckout_ === 'function') updateTotalCheckout_();
+        })
+        .validasiVoucher(APP.token, k, items);
+    }
+    function _runValidasiVoucherPreviewAngsuran_(kode, idAngsuran, previewId) {
+      var k = String(kode || '').trim().toUpperCase();
+      var idAng = String(idAngsuran || '');
+      var prevId = previewId || 'ang-voucher-preview';
+      var isAjukan = (prevId === 'ajukan-voucher-preview');
+      function _setSwalConfirmDisabled(disabled) {
+        if (!isAjukan) return;
+        var btn = Swal.getConfirmButton && Swal.getConfirmButton();
+        if (btn) {
+          btn.disabled = !!disabled;
+          btn.style.opacity = disabled ? '0.5' : '1';
+          btn.style.pointerEvents = disabled ? 'none' : '';
+        }
+      }
+      if (!k) {
+        APP._voucherAngsuranAktif = null;
+        if (isAjukan) {
+          _renderAjukanVoucherSummary_(prevId, { state: 'empty' });
+          _setSwalConfirmDisabled(false);
+        } else {
+          _renderVoucherPreview_(prevId, { state: 'empty' });
+        }
+        return;
+      }
+      if (!idAng) {
+        APP._voucherAngsuranAktif = null;
+        if (isAjukan) {
+          _renderAjukanVoucherSummary_(prevId, { state: 'error', message: 'ID angsuran tidak ditemukan.' });
+          _setSwalConfirmDisabled(true);
+        } else {
+          _renderVoucherPreview_(prevId, { state: 'failure', message: 'ID angsuran tidak ditemukan.' });
+        }
+        return;
+      }
+      if (isAjukan) {
+        _renderAjukanVoucherSummary_(prevId, { state: 'loading' });
+        _setSwalConfirmDisabled(true);
+      } else {
+        _renderVoucherPreview_(prevId, { state: 'loading' });
+      }
+      if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.success && res.data) {
+            var d = res.data;
+            APP._voucherAngsuranAktif = {
+              kode: d.kode,
+              diskon: Number(d.diskon) || 0,
+              nilai: Number(d.nilai) || 0,
+              jumlah_tagihan: Number(d.jumlah_tagihan) || 0
+            };
+            if (isAjukan) {
+              _renderAjukanVoucherSummary_(prevId, { state: 'success', data: d });
+              _setSwalConfirmDisabled(false);
+            } else {
+              _renderVoucherPreview_(prevId, { state: 'success', data: d });
+            }
+          } else {
+            APP._voucherAngsuranAktif = null;
+            if (isAjukan) {
+              _renderAjukanVoucherSummary_(prevId, {
+                state: 'warning',
+                message: (res && res.message) || 'Voucher tidak dapat digunakan.'
+              });
+              _setSwalConfirmDisabled(true);
+            } else {
+              _renderVoucherPreview_(prevId, {
+                state: 'failure',
+                message: (res && res.message) || 'Voucher tidak dapat digunakan.',
+                kode_error: res && res.kode_error
+              });
+            }
+          }
+        })
+        .withFailureHandler(function (e) {
+          APP._voucherAngsuranAktif = null;
+          if (isAjukan) {
+            _renderAjukanVoucherSummary_(prevId, {
+              state: 'error',
+              message: 'Gagal memvalidasi voucher. Coba lagi.'
+            });
+            _setSwalConfirmDisabled(true);
+          } else {
+            _renderVoucherPreview_(prevId, {
+              state: 'failure',
+              message: 'Gagal validasi voucher: ' + ((e && e.message) || 'Kesalahan tidak diketahui')
+            });
+          }
+        })
+        .validasiVoucherAngsuran(APP.token, k, idAng);
+    }
+    function _renderAjukanVoucherSummary_(containerId, opts) {
+      var el = document.getElementById(containerId);
+      if (!el) return;
+      opts = opts || {};
+      var state = String(opts.state || 'empty');
+      el.className = 'vp-preview';
+      if (state === 'empty') {
+        el.classList.add('empty');
+        el.innerHTML = '';
+        return;
+      }
+      if (state === 'loading') {
+        el.classList.add('loading');
+        el.innerHTML =
+          '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;color:#6b7280;font-size:13px;">' +
+          '<i class="fas fa-spinner fa-spin"></i>' +
+          '<span>Memvalidasi voucher\u2026</span>' +
+          '</div>';
+        return;
+      }
+      if (state === 'success') {
+        var d = opts.data || {};
+        var diskon = Number(d.diskon) || 0;
+        var jumlahTagihan = Number(d.jumlah_tagihan) || 0;
+        var totalBayar = jumlahTagihan - diskon;
+        if (totalBayar < 0) totalBayar = 0;
+        var isGratis = (totalBayar === 0 && diskon > 0);
+        el.classList.add('success');
+        el.innerHTML =
+          '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 14px;margin-top:8px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+          '<span style="font-size:12px;color:#374151;">Jumlah Tagihan</span>' +
+          '<span style="font-size:13px;color:#374151;">' + escHtml(formatRp(jumlahTagihan)) + '</span>' +
+          '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+          '<span style="font-size:12px;color:#047857;">Diskon Voucher' +
+          (d.kode ? ' <span style="font-family:monospace;font-size:11px;opacity:0.8;">(' + escHtml(d.kode) + ')</span>' : '') +
+          '</span>' +
+          '<span style="font-size:13px;color:#047857;font-weight:600;">\u2212 ' + escHtml(formatRp(diskon)) + '</span>' +
+          '</div>' +
+          '<div style="border-top:1px solid #d1fae5;padding-top:8px;display:flex;justify-content:space-between;align-items:center;">' +
+          '<span style="font-size:13px;color:#111827;font-weight:700;">Total Bayar</span>' +
+          '<span style="font-size:15px;color:#111827;font-weight:700;">' +
+          escHtml(formatRp(totalBayar)) +
+          (isGratis ? ' <span style="display:inline-block;background:#047857;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:4px;vertical-align:middle;">GRATIS</span>' : '') +
+          '</span>' +
+          '</div>' +
+          '</div>';
+        return;
+      }
+      if (state === 'warning') {
+        var msg = String(opts.message || 'Voucher tidak dapat digunakan.');
+        el.classList.add('failure');
+        el.innerHTML =
+          '<div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;margin-top:8px;">' +
+          '<i class="fas fa-exclamation-triangle" style="color:#d97706;margin-top:2px;"></i>' +
+          '<span style="font-size:13px;color:#92400e;">' + escHtml(msg) + '</span>' +
+          '</div>';
+        return;
+      }
+      if (state === 'error') {
+        var errMsg = String(opts.message || 'Gagal memvalidasi voucher. Coba lagi.');
+        el.classList.add('failure');
+        el.innerHTML =
+          '<div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;margin-top:8px;">' +
+          '<i class="fas fa-times-circle" style="color:#dc2626;margin-top:2px;"></i>' +
+          '<span style="font-size:13px;color:#991b1b;">' + escHtml(errMsg) + '</span>' +
+          '</div>';
+        return;
+      }
+    }
+    function _mountVoucherPickerAngsuran_(idAngsuran, containerId, previewId) {
+      var idAng = String(idAngsuran || '');
+      var pickerId = containerId || 'ang-voucher-picker';
+      var prevId = previewId || 'ang-voucher-preview';
+      APP._voucherAngsuranAktif = null;
+      if (prevId === 'ajukan-voucher-preview') {
+        _renderAjukanVoucherSummary_(prevId, { state: 'empty' });
+      } else {
+        _renderVoucherPreview_(prevId, { state: 'empty' });
+      }
+      var pickerEl = document.getElementById(pickerId);
+      if (pickerEl) {
+        pickerEl.innerHTML =
+          '<div class="vp-empty" style="display:flex;align-items:center;gap:8px;padding:12px;color:#6b7280;">' +
+          '<i class="fas fa-spinner fa-spin"></i> Memuat daftar voucher\u2026' +
+          '</div>';
+      }
+      var data = (APP._voucherData && APP._voucherData.aktif) || [];
+      if (APP._voucherData && Array.isArray(APP._voucherData.aktif)) {
+        var filtered = data.filter(function (v) { return v && String(v.tipe || v.Tipe || '').toUpperCase() === 'DISKON_ANGSURAN'; });
+        if (filtered.length === 0) {
+          if (pickerEl) {
+            pickerEl.innerHTML =
+              '<div class="vp-empty" style="display:flex;align-items:center;gap:8px;padding:12px;color:#9ca3af;">' +
+              '<i class="fas fa-ticket-alt" style="opacity:0.4"></i> Tidak ada voucher diskon tersedia' +
+              '</div>';
+          }
+        } else {
+          renderVoucherPicker_(pickerId, {
+            vouchers: data,
+            selectedKode: '',
+            name: 'kodeVoucherAngsuran',
+            filterTipe: 'DISKON_ANGSURAN',
+            onChange: function (kode) {
+              _runValidasiVoucherPreviewAngsuran_(kode, idAng, prevId);
+            }
+          });
+        }
+        return;
+      }
+      if (typeof google !== 'undefined' && google && google.script && google.script.run && APP.token) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (res && res.success && res.data) {
+              APP._voucherData = res.data;
+              if (document.getElementById(pickerId)) {
+                _mountVoucherPickerAngsuran_(idAng, pickerId, prevId);
+              }
+            } else {
+              var el = document.getElementById(pickerId);
+              if (el) {
+                el.innerHTML =
+                  '<div class="vp-empty" style="display:flex;align-items:center;gap:8px;padding:12px;color:#9ca3af;">' +
+                  '<i class="fas fa-ticket-alt" style="opacity:0.4"></i> Tidak ada voucher diskon tersedia' +
+                  '</div>';
+              }
+            }
+          })
+          .withFailureHandler(function () {
+            var el = document.getElementById(pickerId);
+            if (el) {
+              el.innerHTML =
+                '<div class="vp-empty" style="display:flex;align-items:center;gap:8px;padding:12px;color:#d97706;">' +
+                '<i class="fas fa-exclamation-triangle"></i> Gagal memuat voucher' +
+                '</div>';
+            }
+          })
+          .getVoucherSaya(APP.token);
+      } else {
+        if (pickerEl) {
+          pickerEl.innerHTML =
+            '<div class="vp-empty" style="display:flex;align-items:center;gap:8px;padding:12px;color:#9ca3af;">' +
+            '<i class="fas fa-ticket-alt" style="opacity:0.4"></i> Tidak ada voucher diskon tersedia' +
+            '</div>';
+        }
+      }
+    }
+    function doCheckout() {
+      var btnCheckout = document.getElementById('btn-checkout');
+      if (btnCheckout && btnCheckout.disabled) return;
+      if (!APP.keranjang.length) { showToast('Keranjang kosong!', 'error'); return; }
+      var inpVc = document.getElementById('co-voucher');
+      var typedVc = inpVc ? String(inpVc.value || '').trim().toUpperCase() : '';
+      var appliedVc = (APP._voucherCheckout && APP._voucherCheckout.kode) ? String(APP._voucherCheckout.kode).toUpperCase() : '';
+      if (typedVc && typedVc !== appliedVc) {
+        showToast('Klik tombol "Pakai" untuk menerapkan kode voucher, atau kosongkan kolomnya sebelum melanjutkan.', 'warning', 4500);
+        return;
+      }
+      var kodeVoucher = appliedVc;
+      var catatan = (document.getElementById('co-catatan').value || '').trim();
+      setLoading('btn-checkout', true, 'Memproses…', '<i class="fas fa-check-circle"></i>Konfirmasi &amp; Selesaikan Pesanan');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-checkout', false, '', '<i class="fas fa-check-circle"></i>Konfirmasi &amp; Selesaikan Pesanan');
+          if (!res.success) {
+            Swal.fire({ icon: 'error', title: 'Checkout Gagal', text: res.message || 'Terjadi kesalahan saat memproses pesanan.', confirmButtonColor: '#dc2626' });
+            return;
+          }
+          // BUG FIX #1: Sebelumnya APP.keranjang = [] menghapus semua item termasuk
+          // yang tidak ikut checkout (disimpan di APP._keranjangAsli).
+          // Sekarang kita filter item terpilih yang sudah di-checkout dari _keranjangAsli,
+          // sehingga item sisa (tidak dipilih) tetap ada di keranjang untuk sesi berikutnya.
+          var idDiCheckout = APP.keranjang.map(function (i) { return i.id_produk; });
+          var sisaKeranjang = APP._keranjangAsli
+            ? APP._keranjangAsli.filter(function (i) { return idDiCheckout.indexOf(i.id_produk) === -1; })
+            : [];
+          APP._keranjangAsli = null;
+          APP.keranjang = sisaKeranjang;
+          updateCartBadge();
+          APP._voucherCheckout = null;
+          var diskonHtml = (res.diskon && res.diskon > 0)
+            ? '<p>Diskon Voucher: <strong>−' + formatRp(res.diskon) + '</strong>' + (res.voucher && res.voucher.kode ? ' <span class="text-xs text-gray-500">(' + escHtml(res.voucher.kode) + ')</span>' : '') + '</p>'
+            : '';
+          Swal.fire({
+            icon: 'success', title: 'Pesanan Diterima!',
+            html: '<p>ID: <strong>' + escHtml(res.id_transaksi) + '</strong></p>' +
+              (res.subtotal != null ? '<p>Subtotal: <strong>' + formatRp(res.subtotal) + '</strong></p>' : '') +
+              diskonHtml +
+              '<p>Total: <strong>' + formatRp(res.total) + '</strong></p>' +
+              '<div class="mt-3 px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700"><i class="fas fa-clock mr-1"></i>Pesanan Anda <strong>menunggu konfirmasi pembayaran</strong> oleh admin. Poin loyalitas akan diberikan setelah pembayaran dikonfirmasi.</div>',
+            confirmButtonColor: '#047857'
+          });
+          loadSection('section-riwayat-transaksi');
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-checkout', false, '', '<i class="fas fa-check-circle"></i>Konfirmasi &amp; Selesaikan Pesanan');
+          Swal.fire({ icon: 'error', title: 'Checkout Gagal', text: 'Gagal memproses pesanan: ' + ((e && e.message) || 'Kesalahan tidak diketahui'), confirmButtonColor: '#dc2626' });
+        })
+        .checkout(APP.token, APP.keranjang, catatan, kodeVoucher);
+    }
+    function loadProfil() {
+      // BUG FIX #1: guard APP.token agar getProfilSaya tidak dipanggil saat
+      // session expired atau fungsi dipanggil setelah logout.
+      if (!APP.token) { showToast('Sesi tidak aktif. Silakan login ulang.', 'error'); return; }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          var p = res.data;
+          var set = function (id, v) { var el = document.getElementById(id); if (el) el.value = v || ''; };
+          set('prf-nama', p.Nama_Lengkap); set('prf-email', p.Email); set('prf-nohp', p.No_HP); set('prf-kelas', p.Kelas_Jabatan);
+          set('prf-tgl-lahir', _tglLahirToInput(p.Tgl_Lahir));
+          var fotoUrl = p.Foto_Profil || '';
+          APP._fotoProfilUrl = fotoUrl;
+          var fu = document.getElementById('prf-foto-url'); if (fu) fu.value = fotoUrl;
+          setAvatarEl('prf-foto-wrap', p.Nama_Lengkap, fotoUrl, 'text-primary-700 font-extrabold text-2xl');
+          var hapusBtn = document.getElementById('btn-prf-foto-hapus');
+          if (hapusBtn) hapusBtn.classList.toggle('hidden', !fotoUrl);
+          setAvatarEl('profil-avatar-wrap', p.Nama_Lengkap, fotoUrl, 'font-extrabold text-lg');
+          setText('profil-nama-kartu', p.Nama_Lengkap || '—');
+          setText('profil-id-kartu', p.ID_Anggota || '—');
+          APP._editLocks = p._editLocks || {};
+          terapkanEditLocks_(APP._editLocks);
+        })
+        .withFailureHandler(function (e) { showToast('Gagal memuat profil: ' + e.message, 'error'); })
+        .getProfilSaya(APP.token);
+    }
+    function _applyFieldLock(inputId, hintId, info, label) {
+      var input = document.getElementById(inputId);
+      var hint = document.getElementById(hintId);
+      if (!info) return;
+      if (input) {
+        input.disabled = !!info.locked;
+        input.classList.toggle('bg-gray-50', !!info.locked);
+        input.classList.toggle('text-gray-400', !!info.locked);
+        input.classList.toggle('cursor-not-allowed', !!info.locked);
+      }
+      if (hint) {
+        if (info.locked) {
+          // BUG FIX #5: info.nextStr bisa undefined/null jika field tidak ada di response
+          // server, sehingga innerHTML akan mencetak literal 'undefined'.
+          // Gunakan fallback '—' agar teks selalu valid.
+          var nextStr = (info.nextStr != null && info.nextStr !== undefined) ? info.nextStr : '—';
+          hint.className = 'text-[11px] mt-1 text-amber-600';
+          hint.innerHTML = '<i class="fas fa-lock mr-1"></i>' + label + ' dapat diubah lagi pada ' + nextStr + '.';
+        } else {
+          // BUG FIX #6 (bagian _applyFieldLock): info.days bisa undefined jika field
+          // tidak ada di response. Gunakan fallback angka yang masuk akal (45).
+          var days = (info.days != null && isFinite(Number(info.days))) ? info.days : 45;
+          hint.className = 'text-[11px] mt-1 text-gray-400';
+          hint.innerHTML = '<i class="fas fa-info-circle mr-1"></i>Hanya dapat diubah sekali setiap ' + days + ' hari.';
+        }
+      }
+    }
+    function terapkanEditLocks_(locks) {
+      locks = locks || {};
+      _applyFieldLock('prf-nama', 'prf-nama-lock', locks.nama, 'Nama lengkap');
+      _applyFieldLock('prf-tgl-lahir', 'prf-lahir-lock', locks.lahir, 'Tanggal lahir');
+      // BUG FIX #6: Sebelumnya fallback penuh `locks.foto || { locked:false, days:45, nextStr:'' }`
+      // tidak membantu jika locks.foto ada tapi field-nya (days, nextStr) undefined.
+      // Sekarang buat objek dengan fallback per-field agar tidak ada 'undefined' di UI.
+      var rawFoto = locks.foto || {};
+      var fotoInfo = {
+        locked:  !!rawFoto.locked,
+        days:    (rawFoto.days != null && isFinite(Number(rawFoto.days))) ? rawFoto.days : 45,
+        nextStr: (rawFoto.nextStr != null) ? rawFoto.nextStr : '—'
+      };
+      var btn = document.getElementById('btn-prf-foto');
+      var del = document.getElementById('btn-prf-foto-hapus');
+      var hint = document.getElementById('prf-foto-lock');
+      APP._fotoLocked = fotoInfo.locked;
+      if (btn) { btn.disabled = fotoInfo.locked; btn.classList.toggle('opacity-50', fotoInfo.locked); btn.classList.toggle('cursor-not-allowed', fotoInfo.locked); }
+      if (del) { del.disabled = fotoInfo.locked; del.classList.toggle('opacity-50', fotoInfo.locked); del.classList.toggle('cursor-not-allowed', fotoInfo.locked); }
+      if (hint) {
+        if (fotoInfo.locked) {
+          hint.className = 'text-[11px] mt-1 text-amber-600';
+          hint.innerHTML = '<i class="fas fa-lock mr-1"></i>Foto profil dapat diubah lagi pada ' + fotoInfo.nextStr + '.';
+        } else {
+          hint.className = 'text-[11px] mt-1 text-gray-400';
+          hint.innerHTML = '<i class="fas fa-info-circle mr-1"></i>Hanya dapat diubah sekali setiap ' + fotoInfo.days + ' hari.';
+        }
+      }
+    }
+    function doUpdateProfil() {
+      var nama = (document.getElementById('prf-nama').value || '').trim();
+      var nohp = (document.getElementById('prf-nohp').value || '').trim();
+      var kelas = (document.getElementById('prf-kelas').value || '').trim();
+      var tglLahir = (document.getElementById('prf-tgl-lahir').value || '').trim();
+      var fotoUrl = (document.getElementById('prf-foto-url').value || '').trim();
+      if (!nama) { showToast('Nama wajib diisi.', 'error'); return; }
+      setLoading('btn-simpan-profil', true, 'Menyimpan…', '<i class="fas fa-save"></i>Simpan Perubahan');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-simpan-profil', false, '', '<i class="fas fa-save"></i>Simpan Perubahan');
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          APP.user = res.user;
+          document.getElementById('sb-nama').textContent = res.user.nama;
+          var fotoBaru = res.user.foto || '';
+          // BUG FIX #10: sinkronkan APP._fotoProfilUrl dengan foto yang dikembalikan
+          // server agar state internal tidak berbeda dengan data yang tersimpan.
+          APP._fotoProfilUrl = fotoBaru;
+          var fu = document.getElementById('prf-foto-url'); if (fu) fu.value = fotoBaru;
+          setAvatarEl('sb-avatar-wrap', res.user.nama, fotoBaru, 'text-white font-bold text-sm');
+          setAvatarEl('hd-avatar-wrap', res.user.nama, fotoBaru, 'text-primary-700 font-bold text-sm');
+          setAvatarEl('profil-avatar-wrap', res.user.nama, fotoBaru, 'font-extrabold text-lg');
+          setAvatarEl('prf-foto-wrap', res.user.nama, fotoBaru, 'text-primary-700 font-extrabold text-2xl');
+          // Update tombol hapus foto sesuai status foto terbaru
+          var hapusBtn = document.getElementById('btn-prf-foto-hapus');
+          if (hapusBtn) hapusBtn.classList.toggle('hidden', !fotoBaru);
+          setText('profil-nama-kartu', res.user.nama || '—');
+          // BUG FIX #2: profil-id-kartu tidak pernah diupdate setelah simpan berhasil.
+          // Jika server mengembalikan ID anggota di res.user, sinkronkan ke panel.
+          if (res.user.id) setText('profil-id-kartu', res.user.id);
+          if (res.editLocks) { APP._editLocks = res.editLocks; terapkanEditLocks_(res.editLocks); }
+          showToast('Profil berhasil diperbarui!', 'success');
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-simpan-profil', false, '', '<i class="fas fa-save"></i>Simpan Perubahan');
+          showToast('Gagal: ' + e.message, 'error');
+        })
+        .updateProfilSaya(APP.token, { nama_lengkap: nama, no_hp: nohp, kelas_jabatan: kelas, tgl_lahir: tglLahir, foto_profil: fotoUrl });
+    }
+    function _tglLahirToInput(v) {
+      v = String(v || '').trim();
+      if (!v) return '';
+      var m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) {
+        return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+      }
+      var m2 = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m2) return v;
+      return '';
+    }
+    function handleFotoProfilSelect(input) {
+      if (!input.files || !input.files[0]) return;
+      if (APP._fotoLocked) {
+        showToast('Foto profil belum dapat diubah lagi saat ini.', 'warning');
+        input.value = '';
+        return;
+      }
+      // BUG FIX #3: guard APP.token agar uploadFotoProfil tidak dipanggil dengan
+      // token null — tanpa guard, kegagalan terjadi di server dengan error yang tidak jelas.
+      if (!APP.token) { showToast('Sesi tidak aktif. Silakan login ulang.', 'error'); input.value = ''; return; }
+      var file = input.files[0];
+      if (file.size > 5 * 1024 * 1024) { showToast('Ukuran foto maksimal 5MB.', 'error'); input.value = ''; return; }
+      if (!file.type.match(/^image\/(jpeg|png|webp)$/)) { showToast('Format harus JPG, PNG, atau WebP.', 'error'); input.value = ''; return; }
+      var reader = new FileReader();
+      // BUG FIX #9: Sebelumnya tidak ada try/catch di reader.onload. Jika terjadi
+      // exception (mis. base64 kosong, elemen DOM tidak ditemukan), progressWrap tidak
+      // pernah di-hidden dan progress bar tertinggal selamanya di layar.
+      reader.onload = function (e) {
+        var progressWrap = document.getElementById('prf-foto-progress');
+        var bar = document.getElementById('prf-foto-bar');
+        var status = document.getElementById('prf-foto-status');
+        try {
+          var nama = (document.getElementById('prf-nama').value || '').trim();
+          setAvatarEl('prf-foto-wrap', nama, e.target.result, 'text-primary-700 font-extrabold text-2xl');
+          progressWrap.classList.remove('hidden');
+          bar.style.width = '30%';
+          status.textContent = 'Mengupload...';
+          status.classList.remove('text-red-500', 'text-green-600');
+          var base64 = e.target.result.split(',')[1];
+          if (!base64) throw new Error('Data gambar tidak valid.');
+          var ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+          var uploadName = 'foto-' + (APP.user ? APP.user.id : 'anggota') + '-' + Date.now() + '.' + ext;
+          google.script.run
+            .withSuccessHandler(function (res) {
+              bar.style.width = '100%';
+              if (!res.success) {
+                status.textContent = 'Gagal: ' + (res.message || '');
+                status.classList.add('text-red-500');
+                setTimeout(function () { progressWrap.classList.add('hidden'); }, 3500);
+                return;
+              }
+              status.textContent = 'Berhasil! Klik "Simpan Perubahan" untuk menerapkan.';
+              status.classList.add('text-green-600');
+              APP._fotoProfilUrl = res.data.url;
+              var fu = document.getElementById('prf-foto-url'); if (fu) fu.value = res.data.url;
+              var hapusBtn = document.getElementById('btn-prf-foto-hapus'); if (hapusBtn) hapusBtn.classList.remove('hidden');
+              setAvatarEl('prf-foto-wrap', nama, res.data.url, 'text-primary-700 font-extrabold text-2xl');
+              setAvatarEl('profil-avatar-wrap', nama, res.data.url, 'font-extrabold text-lg');
+              setTimeout(function () { progressWrap.classList.add('hidden'); }, 4000);
+            })
+            .withFailureHandler(function (err) {
+              bar.style.width = '0%';
+              status.textContent = 'Gagal upload.';
+              status.classList.add('text-red-500');
+              setTimeout(function () { progressWrap.classList.add('hidden'); }, 3500);
+            })
+            .uploadFotoProfil(APP.token, base64, uploadName, file.type);
+        } catch (ex) {
+          // Pastikan progress bar selalu tersembunyi jika terjadi exception
+          if (progressWrap) progressWrap.classList.add('hidden');
+          showToast('Gagal memproses gambar: ' + (ex.message || 'Error tidak diketahui'), 'error');
+        }
+      };
+      reader.onerror = function () {
+        showToast('Gagal membaca file gambar.', 'error');
+      };
+      reader.readAsDataURL(file);
+      input.value = '';
+    }
+    function hapusFotoProfil() {
+      if (APP._fotoLocked) { showToast('Foto profil belum dapat diubah lagi saat ini.', 'warning'); return; }
+      APP._fotoProfilUrl = '';
+      var fu = document.getElementById('prf-foto-url'); if (fu) fu.value = '';
+      var nama = (document.getElementById('prf-nama').value || '').trim();
+      setAvatarEl('prf-foto-wrap', nama, '', 'text-primary-700 font-extrabold text-2xl');
+      setAvatarEl('profil-avatar-wrap', nama, '', 'font-extrabold text-lg');
+      var hapusBtn = document.getElementById('btn-prf-foto-hapus'); if (hapusBtn) hapusBtn.classList.add('hidden');
+      showToast('Foto akan dihapus setelah Anda klik "Simpan Perubahan".', 'info');
+    }
+    function doGantiPassword() {
+      var lama = document.getElementById('pw-lama').value;
+      var baru = document.getElementById('pw-baru').value;
+      var conf = document.getElementById('pw-konfirmasi').value;
+      // BUG FIX #4: Sebelumnya cek hanya `!lama || !baru`, sehingga konfirmasi yang
+      // kosong lolos ke cek berikutnya (baru !== conf) dan tidak pernah terpicu karena
+      // baru !== '' selalu true. Tambahkan !conf agar ketiga field wajib diisi.
+      if (!lama || !baru || !conf) { showToast('Semua field wajib diisi.', 'error'); return; }
+      if (baru.length < 6) { showToast('Password baru minimal 6 karakter.', 'error'); return; }
+      if (baru !== conf) { showToast('Konfirmasi password tidak cocok.', 'error'); return; }
+      if (baru === lama) { showToast('Password baru tidak boleh sama dengan password lama.', 'warning'); return; }
+      setLoading('btn-ganti-pw', true, 'Menyimpan…', '<i class="fas fa-key"></i>Ganti Password');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-ganti-pw', false, '', '<i class="fas fa-key"></i>Ganti Password');
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          document.getElementById('pw-lama').value = '';
+          document.getElementById('pw-baru').value = '';
+          document.getElementById('pw-konfirmasi').value = '';
+          var psEl = document.getElementById('pw-strength'); if (psEl) psEl.innerHTML = '';
+          var pmEl = document.getElementById('pw-match'); if (pmEl) pmEl.innerHTML = '';
+          showToast('Password berhasil diubah!', 'success');
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-ganti-pw', false, '', '<i class="fas fa-key"></i>Ganti Password');
+          showToast('Gagal: ' + e.message, 'error');
+        })
+        .gantiPassword(APP.token, lama, baru);
+    }
+    function _pwStrengthScore(pw) {
+      var s = 0;
+      if (!pw) return 0;
+      if (pw.length >= 6) s++;
+      if (pw.length >= 10) s++;
+      if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
+      if (/\d/.test(pw)) s++;
+      if (/[^A-Za-z0-9]/.test(pw)) s++;
+      return Math.min(s, 4);
+    }
+    function evalPwStrength() {
+      var el = document.getElementById('pw-strength');
+      if (!el) return;
+      var pw = (document.getElementById('pw-baru') || {}).value || '';
+      if (!pw) { el.innerHTML = ''; evalPwMatch(); return; }
+      var sc = _pwStrengthScore(pw);
+      var labels = ['Sangat lemah', 'Lemah', 'Sedang', 'Kuat', 'Sangat kuat'];
+      var bars = ['bg-red-400', 'bg-red-400', 'bg-amber-400', 'bg-green-400', 'bg-green-500'];
+      var txts = ['text-red-500', 'text-red-500', 'text-amber-600', 'text-green-600', 'text-green-600'];
+      var pcts = [20, 40, 60, 80, 100];
+      el.innerHTML = '<div class="flex items-center gap-2 mt-1.5"><div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden"><div class="h-1.5 ' + bars[sc] + ' rounded-full transition-all" style="width:' + pcts[sc] + '%"></div></div><span class="text-[11px] font-semibold ' + txts[sc] + '">' + labels[sc] + '</span></div>';
+      evalPwMatch();
+    }
+    function evalPwMatch() {
+      var el = document.getElementById('pw-match');
+      if (!el) return;
+      var baru = (document.getElementById('pw-baru') || {}).value || '';
+      var conf = (document.getElementById('pw-konfirmasi') || {}).value || '';
+      if (!conf) { el.innerHTML = ''; return; }
+      el.innerHTML = (baru === conf)
+        ? '<p class="text-[11px] text-green-600 mt-1"><i class="fas fa-check-circle mr-1"></i>Password cocok</p>'
+        : '<p class="text-[11px] text-red-500 mt-1"><i class="fas fa-times-circle mr-1"></i>Password tidak cocok</p>';
+    }
+    var debouncedFilterAnggota = debounce(filterAnggota, 300);
+    function loadAnggota() {
+      document.getElementById('tbody-anggota').innerHTML = '<tr><td colspan="5" class="px-5 py-10 text-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</td></tr>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          APP.anggotaAll = res.data || [];
+          filterAnggota();
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .getSemuaAnggota(APP.token);
+    }
+    function filterAnggota() {
+      var search = (document.getElementById('cari-anggota').value || '').toLowerCase().trim();
+      var roleFilter = (document.getElementById('filter-role').value || '');
+      var stFilter = (document.getElementById('filter-status').value || '');
+      var spin = document.getElementById('cari-anggota-spin'); if (spin) spin.classList.add('hidden');
+      renderAnggotaChips();
+      var data = APP.anggotaAll.filter(function (a) {
+        if (roleFilter && a.Role !== roleFilter) return false;
+        if (stFilter && a.Status !== stFilter) return false;
+        if (search && !(a.Nama_Lengkap || '').toLowerCase().includes(search) && !(a.Email || '').toLowerCase().includes(search)) return false;
+        return true;
+      });
+      var tbody = document.getElementById('tbody-anggota');
+      var info = document.getElementById('info-anggota');
+      if (info) info.textContent = 'Menampilkan ' + data.length + ' dari ' + APP.anggotaAll.length + ' anggota';
+      if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada anggota ditemukan.</td></tr>'; return; }
+      tbody.innerHTML = data.map(function (a) {
+        var isSelf = APP.user && a.ID_Anggota === APP.user.id;
+        return '<tr class="tbl-row border-b border-gray-50">' +
+          '<td class="px-5 py-3"><div class="flex items-center gap-2.5">' + avatarBox(a.Nama_Lengkap, a.Foto_Profil, 'w-8 h-8 bg-primary-100', 'text-primary-700 font-bold text-xs') + '<div><p class="font-semibold text-gray-800 text-sm">' + escHtml(a.Nama_Lengkap || '—') + '</p><p class="text-xs text-gray-400">' + escHtml(a.Email || '—') + '</p></div></div></td>' +
+          '<td class="px-4 py-3 hidden sm:table-cell"><span class="text-xs px-2 py-0.5 rounded-full font-semibold ' + badgeRole(a.Role) + '">' + escHtml(a.Role || '—') + '</span></td>' +
+          '<td class="px-4 py-3 hidden md:table-cell text-xs text-gray-500">' + escHtml(a.Kelas_Jabatan || '—') + '</td>' +
+          '<td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded-full font-semibold ' + badgeStatus(a.Status) + '">' + escHtml(a.Status || '—') + '</span></td>' +
+          '<td class="px-4 py-3 text-center"><div class="flex items-center justify-center gap-1">' +
+          (a.Status === 'Pending' ? '<button onclick="aktivasiCepatAnggota(\'' + escHtml(a.ID_Anggota) + '\')" class="w-7 h-7 rounded-lg bg-green-50 hover:bg-green-100 text-green-600 flex items-center justify-center transition" title="Aktifkan akun"><i class="fas fa-user-check text-xs"></i></button>' : '') +
+          '<button onclick="openModalAnggota(\'' + escHtml(a.ID_Anggota) + '\')" class="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition" title="Edit"><i class="fas fa-edit text-xs"></i></button>' +
+          (isSelf
+            ? '<span class="w-7 h-7 rounded-lg bg-gray-50 text-gray-300 flex items-center justify-center" title="Ini akun Anda"><i class="fas fa-user-shield text-xs"></i></span>'
+            : '<button onclick="konfirmasiHapusAnggota(\'' + escHtml(a.ID_Anggota) + '\')" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center transition" title="Hapus"><i class="fas fa-trash text-xs"></i></button>') +
+          '</div></td></tr>';
+      }).join('');
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      var ca = document.getElementById('cari-anggota');
+      if (ca) ca.addEventListener('input', function () {
+        var spin = document.getElementById('cari-anggota-spin'); if (spin) spin.classList.remove('hidden');
+        debouncedFilterAnggota();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          var m = document.getElementById('modal-anggota');
+          if (m && !m.classList.contains('hidden')) closeModalAnggota();
+        }
+      });
+    });
+    function openModalAnggota(id) {
+      var modal = document.getElementById('modal-anggota');
+      document.getElementById('ma-id').value = id || '';
+      document.getElementById('modal-anggota-title').textContent = id ? 'Edit Anggota' : 'Tambah Anggota';
+      var pwHint = document.getElementById('ma-pw-hint');
+      var pwInput = document.getElementById('ma-password');
+      if (id) {
+        if (pwHint) pwHint.textContent = '(kosongkan bila tidak diubah)';
+        if (pwInput) pwInput.placeholder = 'Kosongkan jika tidak ingin mengubah';
+      } else {
+        if (pwHint) pwHint.textContent = '(wajib, min. 6 karakter)';
+        if (pwInput) pwInput.placeholder = 'Minimal 6 karakter';
+      }
+      ['ma-nama', 'ma-email', 'ma-password', 'ma-nohp', 'ma-kelas'].forEach(function (f) { document.getElementById(f).value = ''; });
+      document.getElementById('ma-role').value = 'Siswa';
+      document.getElementById('ma-status').value = 'Pending';
+      document.getElementById('ma-info-aktif').classList.add('hidden');
+      if (id) {
+        var a = APP.anggotaAll.find(function (x) { return x.ID_Anggota === id; });
+        if (a) {
+          document.getElementById('ma-nama').value = a.Nama_Lengkap || '';
+          document.getElementById('ma-email').value = a.Email || '';
+          document.getElementById('ma-nohp').value = a.No_HP || '';
+          document.getElementById('ma-role').value = a.Role || 'Siswa';
+          document.getElementById('ma-status').value = a.Status || 'Aktif';
+          document.getElementById('ma-kelas').value = a.Kelas_Jabatan || '';
+          if (a.Status === 'Pending') document.getElementById('ma-info-aktif').classList.remove('hidden');
+        }
+      }
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeModalAnggota() {
+      var modal = document.getElementById('modal-anggota');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+    function doSimpanAnggota() {
+      var id = document.getElementById('ma-id').value;
+      var data = {
+        nama_lengkap: document.getElementById('ma-nama').value.trim(),
+        email: document.getElementById('ma-email').value.trim().toLowerCase(),
+        password: document.getElementById('ma-password').value.trim(),
+        no_hp: document.getElementById('ma-nohp').value.trim(),
+        role: document.getElementById('ma-role').value,
+        status: document.getElementById('ma-status').value,
+        kelas_jabatan: document.getElementById('ma-kelas').value.trim(),
+      };
+      if (!data.nama_lengkap || !data.email) { showToast('Nama dan email wajib diisi.', 'error'); return; }
+      if (!id && !data.password) { showToast('Password wajib diisi untuk anggota baru.', 'error'); return; }
+      if (!id && data.password.length < 6) { showToast('Password minimal 6 karakter.', 'error'); return; }
+      if (id) data.password_baru = data.password;
+      setLoading('btn-simpan-anggota', true, 'Menyimpan…', '<i class="fas fa-save"></i>Simpan');
+      var fn = id ? function () { google.script.run.withSuccessHandler(onSaveAnggota).withFailureHandler(onFailAnggota).editAnggota(APP.token, id, data); }
+        : function () { google.script.run.withSuccessHandler(onSaveAnggota).withFailureHandler(onFailAnggota).tambahAnggotaAdmin(APP.token, data); };
+      fn();
+    }
+    function onSaveAnggota(res) {
+      setLoading('btn-simpan-anggota', false, '', '<i class="fas fa-save"></i>Simpan');
+      if (!res.success) { showToast(res.message, 'error', 5000); return; }
+      closeModalAnggota();
+      showToast(res.message, 'success');
+      loadAnggota();
+    }
+    function onFailAnggota(e) {
+      setLoading('btn-simpan-anggota', false, '', '<i class="fas fa-save"></i>Simpan');
+      showToast('Gagal: ' + e.message, 'error');
+    }
+    function konfirmasiHapusAnggota(id) {
+      var a = (APP.anggotaAll || []).find(function (x) { return x.ID_Anggota === id; });
+      var nama = a ? (a.Nama_Lengkap || 'anggota ini') : 'anggota ini';
+      openModalKonfirmasi('Hapus Anggota', 'Hapus "' + nama + '"? Tindakan ini tidak bisa dibatalkan.', function () {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res.success) { showToast(res.message, 'error'); return; }
+            showToast('Anggota berhasil dihapus.', 'success'); loadAnggota();
+          })
+          .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+          .hapusAnggota(APP.token, id);
+      });
+    }
+    function aktivasiCepatAnggota(id) {
+      var a = (APP.anggotaAll || []).find(function (x) { return x.ID_Anggota === id; });
+      if (!a) { showToast('Data anggota tidak ditemukan.', 'error'); return; }
+      openModalKonfirmasi('Aktifkan Anggota', 'Aktifkan akun "' + (a.Nama_Lengkap || '') + '"? Email selamat datang akan dikirim ke anggota.', function () {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res.success) { showToast(res.message, 'error'); return; }
+            showToast('Anggota berhasil diaktifkan.', 'success'); loadAnggota();
+          })
+          .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+          .editAnggota(APP.token, id, {
+            nama_lengkap: a.Nama_Lengkap || '',
+            email: a.Email || '',
+            no_hp: a.No_HP || '',
+            role: a.Role || '',
+            kelas_jabatan: a.Kelas_Jabatan || '',
+            status: 'Aktif'
+          });
+      });
+    }
+    function renderAnggotaChips() {
+      var wrap = document.getElementById('anggota-stat-chips');
+      if (!wrap) return;
+      var all = APP.anggotaAll || [];
+      var c = { '': all.length, Aktif: 0, Pending: 0, Nonaktif: 0 };
+      all.forEach(function (a) { if (c.hasOwnProperty(a.Status)) c[a.Status]++; });
+      var selEl = document.getElementById('filter-status');
+      var cur = selEl ? (selEl.value || '') : '';
+      var defs = [
+        { v: '', label: 'Total', icon: 'fa-users', on: 'bg-primary-600 text-white border-primary-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-primary-300' },
+        { v: 'Aktif', label: 'Aktif', icon: 'fa-user-check', on: 'bg-green-600 text-white border-green-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-green-300' },
+        { v: 'Pending', label: 'Pending', icon: 'fa-user-clock', on: 'bg-amber-500 text-white border-amber-500', off: 'bg-white text-gray-600 border-gray-200 hover:border-amber-300' },
+        { v: 'Nonaktif', label: 'Nonaktif', icon: 'fa-user-slash', on: 'bg-gray-600 text-white border-gray-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-gray-300' }
+      ];
+      wrap.innerHTML = defs.map(function (d) {
+        var active = cur === d.v;
+        return '<button type="button" onclick="setFilterStatusAnggota(\'' + d.v + '\')" ' +
+          'class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ' + (active ? d.on : d.off) + '">' +
+          '<i class="fas ' + d.icon + '"></i>' + d.label +
+          '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ' + (active ? 'bg-white/25' : 'bg-gray-100 text-gray-600') + '">' + c[d.v] + '</span></button>';
+      }).join('');
+    }
+    function setFilterStatusAnggota(v) {
+      var sel = document.getElementById('filter-status');
+      if (sel) sel.value = v;
+      filterAnggota();
+    }
+    var debouncedFilterProdukAdmin = debounce(filterProdukAdmin, 300);
+    function loadProdukAdmin() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          APP.produkAdminAll = res.data.produk || [];
+          APP.produkAdminKategori = res.data.kategori || [];
+          var sel = document.getElementById('fp-kategori');
+          if (sel) {
+            sel.innerHTML = '<option value="">Semua Kategori</option>' +
+              APP.produkAdminKategori.map(function (k) { return '<option value="' + escHtml(k.ID_Kategori) + '">' + escHtml(k.Nama) + '</option>'; }).join('');
+          }
+          filterProdukAdmin();
+          loadStokKritis();
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .getProdukAdmin(APP.token);
+    }
+    function loadStokKritis() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) return;
+          APP._stokThreshold = res.threshold || 5;
+          var panel = document.getElementById('stok-kritis-panel');
+          var listEl = document.getElementById('stok-kritis-list');
+          var countEl = document.getElementById('stok-kritis-count');
+          if (!panel || !listEl) return;
+          if (!res.data || !res.data.length) { panel.classList.add('hidden'); return; }
+          panel.classList.remove('hidden');
+          if (countEl) countEl.textContent = '(' + res.data.length + ' produk)';
+          listEl.innerHTML = res.data.map(function (p) {
+            return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-red-200 rounded-lg text-xs font-medium text-red-700">' +
+              '<i class="fas fa-exclamation-circle text-red-400"></i>' + escHtml(p.nama) + ' <strong>(' + p.stok + ' pcs)</strong></span>';
+          }).join('');
+        })
+        .withFailureHandler(function () { })
+        .getStokKritis(APP.token);
+    }
+    function filterProdukAdmin() {
+      var search = (document.getElementById('cari-produk').value || '').toLowerCase().trim();
+      var katFilter = (document.getElementById('fp-kategori').value || '');
+      var stFilter = (document.getElementById('fp-status-prd').value || '');
+      var spin = document.getElementById('cari-produk-spin'); if (spin) spin.classList.add('hidden');
+      var threshold = APP._stokThreshold || 5;
+      var stokFilter = APP._stokFilterProduk || '';
+      renderProdukChips();
+      var data = APP.produkAdminAll.filter(function (p) {
+        if (katFilter && p.ID_Kategori !== katFilter) return false;
+        if (stFilter && p.Status !== stFilter) return false;
+        var stokP = Number(p.Stok) || 0;
+        if (stokFilter === 'kritis' && !(stokP > 0 && stokP < threshold)) return false;
+        if (stokFilter === 'habis' && stokP !== 0) return false;
+        if (search && !(p.Nama || '').toLowerCase().includes(search)) return false;
+        return true;
+      });
+      var info = document.getElementById('info-produk-admin');
+      if (info) info.textContent = data.length + ' dari ' + APP.produkAdminAll.length + ' produk ditampilkan.';
+      var grid = document.getElementById('grid-produk-admin');
+      if (!grid) return;
+      if (!data.length) { grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-400 text-sm">Tidak ada produk ditemukan.</div>'; return; }
+      grid.innerHTML = data.map(function (p) {
+        var kat = (APP.produkAdminKategori.find(function (k) { return k.ID_Kategori === p.ID_Kategori; }) || {}).Nama || '—';
+        var stok = Number(p.Stok) || 0;
+        var kritis = stok < threshold && stok > 0;
+        var habis = stok === 0;
+        var stAtv = p.Status === 'Aktif';
+        return '<div class="bg-white rounded-2xl shadow-sm border ' + (stAtv ? 'border-gray-100' : 'border-gray-200 opacity-75') + ' overflow-hidden">' +
+          '<div class="relative h-40 overflow-hidden">' +
+          (p.Gambar_URL ? '<img src="' + escHtml(driveThumb(p.Gambar_URL)) + '" class="w-full h-full object-cover" onerror="this.style.display=\'none\'"/>' : '<div class="img-placeholder h-40 rounded-none"><i class="fas fa-box text-3xl text-primary-300"></i></div>') +
+          '<div class="absolute top-2 left-2 flex gap-1 flex-wrap">' +
+          (p.Tersedia_Cicilan === 'Ya' ? '<span class="badge-cicilan text-white text-xs font-bold px-1.5 py-0.5 rounded-full">Cicilan</span>' : '') +
+          (!stAtv ? '<span class="bg-gray-700 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">Nonaktif</span>' : '') +
+          (habis ? '<span class="bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">Habis</span>' : '') +
+          (kritis && !habis ? '<span class="bg-orange-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">Kritis</span>' : '') +
+          '</div>' +
+          '</div>' +
+          '<div class="p-3">' +
+          '<p class="text-xs text-primary-500 font-semibold">' + escHtml(kat) + '</p>' +
+          '<p class="font-bold text-gray-800 text-sm truncate">' + escHtml(p.Nama) + '</p>' +
+          '<p class="text-primary-700 font-extrabold text-sm mt-0.5">' + formatRp(p.Harga_Tunai) + '</p>' +
+          '<p class="text-xs ' + (habis ? 'text-red-500 font-bold' : kritis ? 'text-orange-500 font-semibold' : 'text-gray-400') + '">Stok: ' + stok + ' pcs</p>' +
+          '<div class="flex gap-1.5 mt-2.5">' +
+          '<button onclick="openModalProdukAdmin(\'' + escHtml(p.ID_Produk) + '\')" class="flex-1 py-1.5 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg transition"><i class="fas fa-edit mr-1"></i>Edit</button>' +
+          '<button onclick="toggleStatusProduk(\'' + escHtml(p.ID_Produk) + '\')" class="flex-1 py-1.5 text-xs font-semibold ' + (stAtv ? 'bg-red-50 hover:bg-red-100 text-red-500' : 'bg-green-50 hover:bg-green-100 text-green-600') + ' rounded-lg transition"><i class="fas fa-' + (stAtv ? 'ban' : 'check') + ' mr-1"></i>' + (stAtv ? 'Nonaktif' : 'Aktifkan') + '</button>' +
+          '</div>' +
+          '</div></div>';
+      }).join('');
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      var cp = document.getElementById('cari-produk');
+      if (cp) cp.addEventListener('input', function () {
+        var spin = document.getElementById('cari-produk-spin'); if (spin) spin.classList.remove('hidden');
+        debouncedFilterProdukAdmin();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          var m = document.getElementById('modal-produk-admin');
+          if (m && !m.classList.contains('hidden')) closeModalProdukAdmin();
+        }
+      });
+    });
+    function toggleCicilanFields() {
+      var ya = document.getElementById('mpa-cicilan-ya');
+      document.getElementById('cicilan-fields').classList.toggle('hidden', !ya || !ya.checked);
+    }
+    function openModalProdukAdmin(id) {
+      var modal = document.getElementById('modal-produk-admin');
+      document.getElementById('mpa-id').value = id || '';
+      document.getElementById('modal-produk-admin-title').textContent = id ? 'Edit Produk' : 'Tambah Produk';
+      var tabWrap = document.getElementById('tab-produk-wrapper');
+      tabWrap.classList.toggle('hidden', !id);
+      switchTabProduk('form');
+      var sel = document.getElementById('mpa-kategori');
+      sel.innerHTML = APP.produkAdminKategori.map(function (k) { return '<option value="' + escHtml(k.ID_Kategori) + '">' + escHtml(k.Nama) + '</option>'; }).join('');
+      ['mpa-nama', 'mpa-harga', 'mpa-stok', 'mpa-deskripsi', 'mpa-gambar'].forEach(function (f) {
+        var el = document.getElementById(f); if (el) el.value = '';
+      });
+      document.getElementById('mpa-status').value = 'Aktif';
+      document.getElementById('mpa-cicilan-tidak').checked = true;
+      resetTenorRows();
+      toggleCicilanFields();
+      document.getElementById('mpa-img-preview').classList.add('hidden');
+      var uploadPlaceholder = document.getElementById('mpa-upload-placeholder');
+      if (uploadPlaceholder) uploadPlaceholder.classList.remove('hidden');
+      var removeBtn = document.getElementById('mpa-remove-img');
+      if (removeBtn) removeBtn.classList.add('hidden');
+      var fileInput = document.getElementById('mpa-file-input');
+      if (fileInput) fileInput.value = '';
+      var progressWrap = document.getElementById('mpa-upload-progress');
+      if (progressWrap) progressWrap.classList.add('hidden');
+      // FIX #11: reset teks dan warna status upload agar pesan error/sukses
+      // dari sesi upload sebelumnya tidak bocor ke modal yang baru dibuka
+      var uploadStatus = document.getElementById('mpa-upload-status');
+      if (uploadStatus) { uploadStatus.textContent = 'Mengupload...'; uploadStatus.className = 'text-xs text-gray-500'; }
+      var uploadBar = document.getElementById('mpa-upload-bar');
+      if (uploadBar) uploadBar.style.width = '0%';
+      if (id) {
+        var p = APP.produkAdminAll.find(function (pr) { return pr.ID_Produk === id; });
+        if (p) {
+          document.getElementById('mpa-nama').value = p.Nama || '';
+          document.getElementById('mpa-kategori').value = p.ID_Kategori || '';
+          document.getElementById('mpa-status').value = p.Status || 'Aktif';
+          document.getElementById('mpa-harga').value = p.Harga_Tunai || 0;
+          document.getElementById('mpa-stok').value = p.Stok || 0;
+          document.getElementById('mpa-deskripsi').value = p.Deskripsi || '';
+          document.getElementById('mpa-gambar').value = p.Gambar_URL || '';
+          if (p.Tersedia_Cicilan === 'Ya') {
+            document.getElementById('mpa-cicilan-ya').checked = true;
+            var opsi = [];
+            try { if (p.Opsi_Cicilan && p.Opsi_Cicilan !== '[]') opsi = JSON.parse(p.Opsi_Cicilan); } catch (e) { }
+            if (!opsi.length && Number(p.Harga_Cicilan_Perbulan) > 0 && Number(p.Tenor_Bulan) > 0) {
+              opsi = [{ tenor: Number(p.Tenor_Bulan), perbulan: Number(p.Harga_Cicilan_Perbulan) }];
+            }
+            resetTenorRows();
+            opsi.forEach(function (o) { tambahBarisTenor(o.tenor, o.perbulan); });
+            if (!opsi.length) tambahBarisTenor();
+          }
+          toggleCicilanFields();
+          if (p.Gambar_URL) {
+            var prev = document.getElementById('mpa-img-preview'); prev.classList.remove('hidden');
+            document.getElementById('mpa-upload-placeholder').classList.add('hidden');
+            document.getElementById('mpa-img-el').src = driveThumb(p.Gambar_URL);
+            var nameEl = document.getElementById('mpa-img-name');
+            if (nameEl) nameEl.textContent = 'Foto saat ini';
+            var removeBtn = document.getElementById('mpa-remove-img');
+            if (removeBtn) removeBtn.classList.remove('hidden');
+          }
+          loadRiwayatStok(id);
+        }
+      }
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeModalProdukAdmin() {
+      var modal = document.getElementById('modal-produk-admin');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+    function toggleCicilanCheck() {
+      var ya = document.getElementById('mpa-cicilan-ya');
+      var fields = document.getElementById('cicilan-fields');
+      if (!ya || !fields) return;
+      fields.classList.toggle('hidden', !ya.checked);
+      if (ya.checked) {
+        var list = document.getElementById('tenor-rows-list');
+        if (list && !list.children.length) tambahBarisTenor();
+      }
+    }
+    function resetTenorRows() {
+      var list = document.getElementById('tenor-rows-list');
+      if (list) list.innerHTML = '';
+    }
+    function tambahBarisTenor(tenor, perbulan) {
+      var list = document.getElementById('tenor-rows-list');
+      if (!list) return;
+      var div = document.createElement('div');
+      div.className = 'tenor-row';
+      div.innerHTML =
+        '<input type="number" min="1" max="60" placeholder="Tenor (bln)" value="' + (tenor || '') + '" ' +
+        'class="input-tenor w-24 flex-shrink-0 px-2.5 py-1.5 border border-gray-200 rounded-lg text-sm text-center input-field" />' +
+        '<input type="number" min="0" placeholder="Cicilan/bln (Rp)" value="' + (perbulan || '') + '" ' +
+        'class="input-perbulan flex-1 px-2.5 py-1.5 border border-gray-200 rounded-lg text-sm input-field" />' +
+        '<button type="button" onclick="hapusBarisTenor(this)" class="w-7 h-7 flex-shrink-0 flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">' +
+        '<i class="fas fa-times text-xs"></i></button>';
+      list.appendChild(div);
+    }
+    function hapusBarisTenor(btn) {
+      var list = document.getElementById('tenor-rows-list');
+      var row = btn.closest('.tenor-row');
+      // FIX #17: gunakan querySelectorAll('.tenor-row') agar hitungan tidak terganggu
+      // oleh elemen non-row (spacer, pesan, dll) yang mungkin ada di dalam list
+      if (list && list.querySelectorAll('.tenor-row').length <= 1) { showToast('Minimal harus ada 1 opsi cicilan.', 'warning'); return; }
+      if (row) row.remove();
+    }
+    function pilihTenor(el, tenor, perbulan) {
+      document.querySelectorAll('#tenor-selector .tenor-pill').forEach(function (p) {
+        p.classList.remove('selected');
+      });
+      el.classList.add('selected');
+      APP._tenorTerpilih = { tenor: tenor, perbulan: perbulan };
+      var sumEl = document.getElementById('tenor-summary');
+      if (sumEl) {
+        sumEl.classList.remove('hidden');
+        setText('tenor-summary-perbulan', formatRp(perbulan) + '/bln');
+        setText('tenor-summary-total', formatRp(perbulan * tenor) + ' (' + tenor + ' bln)');
+      }
+      var btnCic = document.getElementById('btn-ajukan-cicilan-modal');
+      if (btnCic) {
+        btnCic.innerHTML = '<i class="fas fa-calendar-check"></i>Ajukan Cicilan ' + tenor + ' bln';
+      }
+    }
+    function switchTabProduk(tab) {
+      document.getElementById('tab-produk-form').classList.toggle('active', tab === 'form');
+      document.getElementById('tab-produk-stok').classList.toggle('active', tab === 'stok');
+      document.getElementById('tab-content-form').classList.toggle('hidden', tab !== 'form');
+      document.getElementById('tab-content-stok').classList.toggle('hidden', tab !== 'stok');
+      document.getElementById('tab-form-actions').classList.toggle('hidden', tab !== 'form');
+    }
+    function loadRiwayatStok(idProduk) {
+      var listEl = document.getElementById('riwayat-stok-list');
+      if (!listEl) return;
+      listEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat...</div>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { listEl.innerHTML = '<p class="text-xs text-red-400 text-center py-4">Gagal memuat riwayat.</p>'; return; }
+          if (!res.data.length) { listEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-6">Belum ada riwayat perubahan stok.</p>'; return; }
+          var jenisColor = { CHECKOUT: 'text-red-500', RESTOCK: 'text-green-500', KOREKSI: 'text-amber-500' };
+          listEl.innerHTML = res.data.map(function (r) {
+            var color = jenisColor[r.Jenis_Perubahan] || 'text-gray-500';
+            var sign = r.Jenis_Perubahan === 'CHECKOUT' ? '-' : '+';
+            return '<div class="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">' +
+              '<div class="min-w-0"><p class="text-xs font-semibold text-gray-700">' + escHtml(r.Jenis_Perubahan) + '</p>' +
+              '<p class="text-xs text-gray-400 truncate">' + escHtml(r.Keterangan || '—') + '</p>' +
+              '<p class="text-xs text-gray-300">' + escHtml(r.Tgl || '—') + ' · ' + escHtml(r.Oleh || '—') + '</p></div>' +
+              '<div class="text-right flex-shrink-0 ml-3">' +
+              '<p class="font-bold text-sm ' + color + '">' + sign + r.Jumlah_Perubahan + ' pcs</p>' +
+              '<p class="text-xs text-gray-400">' + r.Stok_Sebelum + ' → ' + r.Stok_Sesudah + '</p></div></div>';
+          }).join('');
+        })
+        .withFailureHandler(function () { listEl.innerHTML = '<p class="text-xs text-red-400 text-center py-4">Gagal memuat riwayat.</p>'; })
+        .getRiwayatStokProduk(APP.token, idProduk);
+    }
+    function driveThumb(url, size) {
+      if (!url) return '';
+      size = size || 400;
+      var s = String(url).trim();
+      if (s.indexOf('drive.google.com/thumbnail') !== -1) return s;
+      var m = s.match(/drive\.google\.com\/file\/d\/([^\/\?]+)/);
+      if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w' + size;
+      var m2 = s.match(/drive\.google\.com\/open\?id=([^&]+)/);
+      if (m2) return 'https://drive.google.com/thumbnail?id=' + m2[1] + '&sz=w' + size;
+      if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return 'https://drive.google.com/thumbnail?id=' + s + '&sz=w' + size;
+      return s;
+    }
+    function _avatarInitials(nama) {
+      var ini = String(nama || 'A').trim().split(/\s+/).map(function (w) { return w[0] || ''; }).join('').toUpperCase().slice(0, 2);
+      ini = ini.replace(/[^A-Z0-9]/g, '');
+      return ini || 'A';
+    }
+    function _avatarFallback(img, ini, txtClass) {
+      var p = img.parentNode;
+      if (p) p.innerHTML = '<span class="' + (txtClass || '') + '">' + ini + '</span>';
+    }
+    function setAvatarEl(wrapId, nama, fotoUrl, txtClass) {
+      var el = document.getElementById(wrapId);
+      if (!el) return;
+      el.classList.add('overflow-hidden');
+      var ini = _avatarInitials(nama);
+      if (fotoUrl) {
+        el.innerHTML = '<img src="' + driveThumb(fotoUrl, 200) + '" alt="" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="_avatarFallback(this,\'' + ini + '\',\'' + (txtClass || '') + '\')">';
+      } else {
+        el.innerHTML = '<span class="' + (txtClass || '') + '">' + ini + '</span>';
+      }
+    }
+    function avatarBox(nama, fotoUrl, boxClass, txtClass) {
+      var ini = _avatarInitials(nama);
+      var inner;
+      if (fotoUrl) {
+        inner = '<img src="' + driveThumb(fotoUrl, 200) + '" alt="" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="_avatarFallback(this,\'' + ini + '\',\'' + (txtClass || '') + '\')">';
+      } else {
+        inner = '<span class="' + (txtClass || '') + '">' + ini + '</span>';
+      }
+      return '<div class="' + boxClass + ' rounded-full overflow-hidden flex items-center justify-center flex-shrink-0">' + inner + '</div>';
+    }
+    function handleProdukFileSelect(input) {
+      if (!input.files || !input.files[0]) return;
+      var file = input.files[0];
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Ukuran gambar maksimal 5MB.', 'error');
+        input.value = '';
+        return;
+      }
+      if (!file.type.match(/^image\/(jpeg|png|webp)$/)) {
+        showToast('Format harus JPG, PNG, atau WebP.', 'error');
+        input.value = '';
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var preview = document.getElementById('mpa-img-preview');
+        var placeholder = document.getElementById('mpa-upload-placeholder');
+        var imgEl = document.getElementById('mpa-img-el');
+        var nameEl = document.getElementById('mpa-img-name');
+        var removeBtn = document.getElementById('mpa-remove-img');
+        imgEl.src = e.target.result;
+        if (nameEl) nameEl.textContent = file.name;
+        preview.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        if (removeBtn) removeBtn.classList.remove('hidden');
+        var progressWrap = document.getElementById('mpa-upload-progress');
+        var bar = document.getElementById('mpa-upload-bar');
+        var status = document.getElementById('mpa-upload-status');
+        progressWrap.classList.remove('hidden');
+        bar.style.width = '30%';
+        status.textContent = 'Mengupload...';
+        var base64 = e.target.result.split(',')[1];
+        var ext = file.name.split('.').pop() || 'jpg';
+        var namaProduk = (document.getElementById('mpa-nama').value || '').trim();
+        var uploadName;
+        if (namaProduk) {
+          var safeName = namaProduk.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+          // FIX #9: jika safeName kosong setelah sanitasi (nama hanya karakter khusus),
+          // fallback ke timestamp agar nama file tidak menjadi ".<ext>" yang tidak valid
+          uploadName = (safeName || ('produk-' + Date.now())) + '.' + ext;
+        } else {
+          uploadName = 'produk-' + Date.now() + '.' + ext;
+        }
+        google.script.run
+          .withSuccessHandler(function (res) {
+            bar.style.width = '100%';
+            if (!res.success) {
+              status.textContent = 'Gagal: ' + (res.message || '');
+              status.classList.add('text-red-500');
+              setTimeout(function () { progressWrap.classList.add('hidden'); status.classList.remove('text-red-500'); }, 3000);
+              return;
+            }
+            status.textContent = 'Berhasil!';
+            status.classList.add('text-green-600');
+            document.getElementById('mpa-gambar').value = res.data.url;
+            setTimeout(function () { progressWrap.classList.add('hidden'); status.classList.remove('text-green-600'); }, 2000);
+          })
+          .withFailureHandler(function (err) {
+            bar.style.width = '0%';
+            status.textContent = 'Gagal upload.';
+            status.classList.add('text-red-500');
+            setTimeout(function () { progressWrap.classList.add('hidden'); status.classList.remove('text-red-500'); }, 3000);
+          })
+          .uploadGambarProduk(APP.token, base64, uploadName, file.type);
+      };
+      reader.readAsDataURL(file);
+    }
+    function removeProdukImage() {
+      document.getElementById('mpa-gambar').value = '';
+      document.getElementById('mpa-img-preview').classList.add('hidden');
+      document.getElementById('mpa-upload-placeholder').classList.remove('hidden');
+      document.getElementById('mpa-remove-img').classList.add('hidden');
+      document.getElementById('mpa-file-input').value = '';
+      var imgEl = document.getElementById('mpa-img-el');
+      if (imgEl) imgEl.src = '';
+    }
+    function doSimpanProdukAdmin() {
+      var id = document.getElementById('mpa-id').value;
+      var cicilYa = document.getElementById('mpa-cicilan-ya').checked;
+      var opsiCicilan = [];
+      if (cicilYa) {
+        document.querySelectorAll('.tenor-row').forEach(function (row) {
+          var t = Number(row.querySelector('.input-tenor').value) || 0;
+          var p = Number(row.querySelector('.input-perbulan').value) || 0;
+          if (t > 0 && p > 0) opsiCicilan.push({ tenor: t, perbulan: p });
+        });
+        if (!opsiCicilan.length) { showToast('Tambahkan minimal 1 opsi cicilan yang valid (tenor & cicilan/bulan > 0).', 'warning'); return; }
+        opsiCicilan.sort(function (a, b) { return a.tenor - b.tenor; });
+        var tenors = opsiCicilan.map(function (o) { return o.tenor; });
+        if (new Set(tenors).size !== tenors.length) { showToast('Tidak boleh ada tenor yang sama.', 'warning'); return; }
+      }
+      var data = {
+        nama: document.getElementById('mpa-nama').value.trim(),
+        id_kategori: document.getElementById('mpa-kategori').value,
+        status: document.getElementById('mpa-status').value,
+        harga_tunai: document.getElementById('mpa-harga').value,
+        stok: document.getElementById('mpa-stok').value,
+        tersedia_cicilan: cicilYa ? 'Ya' : 'Tidak',
+        opsi_cicilan: JSON.stringify(opsiCicilan),
+        deskripsi: document.getElementById('mpa-deskripsi').value.trim(),
+        gambar_url: document.getElementById('mpa-gambar').value.trim(),
+      };
+      if (!data.nama) { showToast('Nama produk wajib diisi.', 'error'); return; }
+      if (!data.id_kategori) { showToast('Kategori wajib dipilih.', 'error'); return; }
+      // FIX #3: validasi harga_tunai > 0 di frontend agar tidak perlu round-trip ke server
+      if (!(Number(data.harga_tunai) > 0)) { showToast('Harga tunai harus lebih dari 0.', 'error'); return; }
+      // FIX #2 (frontend): stok tidak boleh negatif
+      if (Number(data.stok) < 0) { showToast('Stok tidak boleh bernilai negatif.', 'error'); return; }
+      setLoading('btn-simpan-produk-admin', true, 'Menyimpan…', '<i class="fas fa-save"></i>Simpan');
+      var fn = id
+        ? function () { google.script.run.withSuccessHandler(onSaveProduk).withFailureHandler(onFailProduk).editProduk(APP.token, id, data); }
+        : function () { google.script.run.withSuccessHandler(onSaveProduk).withFailureHandler(onFailProduk).tambahProduk(APP.token, data); };
+      fn();
+    }
+    function onSaveProduk(res) {
+      setLoading('btn-simpan-produk-admin', false, '', '<i class="fas fa-save"></i>Simpan');
+      if (!res.success) { showToast(res.message, 'error', 5000); return; }
+      closeModalProdukAdmin();
+      showToast(res.message, 'success');
+      loadProdukAdmin();
+      loadLandingData();
+    }
+    function onFailProduk(e) {
+      setLoading('btn-simpan-produk-admin', false, '', '<i class="fas fa-save"></i>Simpan');
+      showToast('Gagal: ' + e.message, 'error');
+    }
+    function buildProdukPayloadDariObjek_(p, overrides) {
+      var opsi = [];
+      try { if (p.Opsi_Cicilan && p.Opsi_Cicilan !== '[]') opsi = JSON.parse(p.Opsi_Cicilan); } catch (e) { }
+      if (!opsi.length && Number(p.Harga_Cicilan_Perbulan) > 0 && Number(p.Tenor_Bulan) > 0) {
+        opsi = [{ tenor: Number(p.Tenor_Bulan), perbulan: Number(p.Harga_Cicilan_Perbulan) }];
+      }
+      var data = {
+        nama: p.Nama || '',
+        id_kategori: p.ID_Kategori || '',
+        status: p.Status || 'Aktif',
+        harga_tunai: p.Harga_Tunai || 0,
+        stok: p.Stok || 0,
+        tersedia_cicilan: p.Tersedia_Cicilan === 'Ya' ? 'Ya' : 'Tidak',
+        opsi_cicilan: JSON.stringify(opsi),
+        deskripsi: p.Deskripsi || '',
+        gambar_url: p.Gambar_URL || ''
+      };
+      if (overrides) Object.keys(overrides).forEach(function (k) { data[k] = overrides[k]; });
+      return data;
+    }
+    function toggleStatusProduk(id) {
+      var p = (APP.produkAdminAll || []).find(function (x) { return x.ID_Produk === id; });
+      if (!p) { showToast('Produk tidak ditemukan.', 'error'); return; }
+      var nama = p.Nama || 'produk ini';
+      if (p.Status === 'Aktif') {
+        openModalKonfirmasi('Nonaktifkan Produk', 'Nonaktifkan "' + nama + '"? Produk tidak akan tampil di katalog.', function () {
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (!res.success) { showToast(res.message, 'error'); return; }
+              showToast(res.message, 'success'); loadProdukAdmin(); loadLandingData();
+            })
+            .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+            .hapusProduk(APP.token, id);
+        });
+      } else {
+        openModalKonfirmasi('Aktifkan Produk', 'Aktifkan "' + nama + '"? Produk akan kembali tampil di katalog.', function () {
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (!res.success) { showToast(res.message, 'error'); return; }
+              showToast('Produk berhasil diaktifkan.', 'success'); loadProdukAdmin(); loadLandingData();
+            })
+            .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+            .editProduk(APP.token, id, buildProdukPayloadDariObjek_(p, { status: 'Aktif' }));
+        });
+      }
+    }
+    function renderProdukChips() {
+      var wrap = document.getElementById('produk-stat-chips');
+      if (!wrap) return;
+      var all = APP.produkAdminAll || [];
+      var threshold = APP._stokThreshold || 5;
+      var cTotal = all.length, cAktif = 0, cNonaktif = 0, cKritis = 0, cHabis = 0;
+      all.forEach(function (p) {
+        if (p.Status === 'Aktif') cAktif++; else if (p.Status === 'Nonaktif') cNonaktif++;
+        var s = Number(p.Stok) || 0;
+        if (s === 0) cHabis++; else if (s < threshold) cKritis++;
+      });
+      var selEl = document.getElementById('fp-status-prd');
+      var curSt = selEl ? (selEl.value || '') : '';
+      var curStok = APP._stokFilterProduk || '';
+      function chip(active, onClick, icon, label, count, onCls, offCls) {
+        return '<button type="button" onclick="' + onClick + '" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ' + (active ? onCls : offCls) + '">' +
+          '<i class="fas ' + icon + '"></i>' + label +
+          '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ' + (active ? 'bg-white/25' : 'bg-gray-100 text-gray-600') + '">' + count + '</span></button>';
+      }
+      var noFilter = !curSt && !curStok;
+      wrap.innerHTML =
+        chip(noFilter, 'resetFilterProduk()', 'fa-box', 'Semua', cTotal, 'bg-primary-600 text-white border-primary-600', 'bg-white text-gray-600 border-gray-200 hover:border-primary-300') +
+        chip(curSt === 'Aktif', 'setFilterStatusProduk(\'Aktif\')', 'fa-check-circle', 'Aktif', cAktif, 'bg-green-600 text-white border-green-600', 'bg-white text-gray-600 border-gray-200 hover:border-green-300') +
+        chip(curSt === 'Nonaktif', 'setFilterStatusProduk(\'Nonaktif\')', 'fa-ban', 'Nonaktif', cNonaktif, 'bg-gray-600 text-white border-gray-600', 'bg-white text-gray-600 border-gray-200 hover:border-gray-300') +
+        chip(curStok === 'kritis', 'setStokFilterProduk(\'kritis\')', 'fa-exclamation-triangle', 'Stok Kritis', cKritis, 'bg-orange-500 text-white border-orange-500', 'bg-white text-gray-600 border-gray-200 hover:border-orange-300') +
+        chip(curStok === 'habis', 'setStokFilterProduk(\'habis\')', 'fa-times-circle', 'Habis', cHabis, 'bg-red-500 text-white border-red-500', 'bg-white text-gray-600 border-gray-200 hover:border-red-300');
+    }
+    function resetFilterProduk() {
+      var sel = document.getElementById('fp-status-prd'); if (sel) sel.value = '';
+      APP._stokFilterProduk = '';
+      filterProdukAdmin();
+    }
+    function setFilterStatusProduk(v) {
+      var sel = document.getElementById('fp-status-prd');
+      var cur = sel ? sel.value : '';
+      if (sel) sel.value = (cur === v ? '' : v);
+      APP._stokFilterProduk = '';
+      filterProdukAdmin();
+    }
+    function setStokFilterProduk(v) {
+      APP._stokFilterProduk = (APP._stokFilterProduk === v ? '' : v);
+      var sel = document.getElementById('fp-status-prd'); if (sel) sel.value = '';
+      filterProdukAdmin();
+    }
+    function loadAllTransaksi() {
+      // BUG FIX #8: guard APP.token agar tidak memanggil server dengan token null/expired
+      if (!APP.token) { showToast('Sesi tidak aktif. Silakan login ulang.', 'error'); return; }
+      document.getElementById('tbody-transaksi').innerHTML = '<tr><td colspan="5" class="px-5 py-10 text-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</td></tr>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          APP.trxAll = res.data || [];
+          filterTransaksi();
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .getRiwayatTransaksi(APP.token);
+    }
+    function filterTransaksi() {
+      var search = (document.getElementById('cari-trx').value || '').toLowerCase().trim();
+      var stFilter = (document.getElementById('filter-status-trx').value || '');
+      // BUG FIX #4: renderTransaksiChips() sebelumnya dipanggil di sini sehingga
+      // chip count dihitung dari APP.trxAll (semua data) bukan dari data yang sudah
+      // difilter, membuat angka di chip tidak sinkron dengan jumlah baris yang tampil.
+      // Chips sekarang hanya dirender saat data penuh (loadAllTransaksi) sudah tersedia.
+      // renderTransaksiChips() tetap dipanggil agar highlight chip aktif sinkron dengan filter.
+      renderTransaksiChips();
+      var data = APP.trxAll.filter(function (t) {
+        if (stFilter && t.Status !== stFilter) return false;
+        // BUG FIX #3: .includes() (ES6) diganti .indexOf() !== -1 agar konsisten
+        // dengan gaya ES5 yang digunakan di seluruh codebase.
+        if (search && (t.ID_Transaksi || '').toLowerCase().indexOf(search) === -1 && (t.Nama_Anggota || '').toLowerCase().indexOf(search) === -1) return false;
+        return true;
+      });
+      var info = document.getElementById('info-transaksi');
+      var totalNominal = data.reduce(function (s, t) { return s + (Number(t.Total) || 0); }, 0);
+      if (info) info.textContent = data.length + ' transaksi · Total: ' + formatRp(totalNominal);
+      var tbody = document.getElementById('tbody-transaksi');
+      if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada transaksi.</td></tr>'; return; }
+      var stColor = { Selesai: 'badge-aktif', Pending: 'badge-pending', Dibatalkan: 'badge-nonaktif', 'Menunggu Konfirmasi': 'bg-amber-100 text-amber-800' };
+      tbody.innerHTML = data.map(function (t) {
+        return '<tr class="tbl-row border-b border-gray-50">' +
+          '<td class="px-5 py-3"><p class="font-mono text-xs font-semibold text-gray-700">' + escHtml(t.ID_Transaksi) + '</p><p class="text-xs text-gray-400 mt-0.5">' + escHtml(t.Tgl_Transaksi || '—') + '</p></td>' +
+          '<td class="px-4 py-3 hidden sm:table-cell text-sm text-gray-600">' + escHtml(t.Nama_Anggota || '—') + '</td>' +
+          '<td class="px-4 py-3 text-right font-semibold text-sm text-primary-700">' + formatRp(t.Total) + '</td>' +
+          '<td class="px-4 py-3 text-center"><span class="text-xs px-2 py-0.5 rounded-full font-semibold ' + (stColor[t.Status] || 'bg-gray-100 text-gray-500') + '">' + escHtml(t.Status) + '</span></td>' +
+          '<td class="px-4 py-3 text-center"><button onclick="lihatDetailTrx(\'' + escHtml(t.ID_Transaksi) + '\')" class="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center mx-auto transition" title="Detail"><i class="fas fa-eye text-xs"></i></button></td>' +
+          '</tr>';
+      }).join('');
+    }
+    function renderTransaksiChips() {
+      var wrap = document.getElementById('trx-stat-chips');
+      if (!wrap) return;
+      var all = APP.trxAll || [];
+      var c = { '': all.length, Selesai: 0, Pending: 0, Dibatalkan: 0, 'Menunggu Konfirmasi': 0 };
+      all.forEach(function (t) { if (c.hasOwnProperty(t.Status)) c[t.Status]++; });
+      var sel = document.getElementById('filter-status-trx');
+      var cur = sel ? (sel.value || '') : '';
+      var defs = [
+        { v: '', label: 'Semua', icon: 'fa-receipt', on: 'bg-primary-600 text-white border-primary-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-primary-300' },
+        { v: 'Menunggu Konfirmasi', label: 'Menunggu', icon: 'fa-hourglass-half', on: 'bg-amber-500 text-white border-amber-500', off: 'bg-white text-gray-600 border-gray-200 hover:border-amber-300' },
+        { v: 'Selesai', label: 'Selesai', icon: 'fa-check-circle', on: 'bg-green-600 text-white border-green-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-green-300' },
+        { v: 'Pending', label: 'Pending', icon: 'fa-clock', on: 'bg-amber-500 text-white border-amber-500', off: 'bg-white text-gray-600 border-gray-200 hover:border-amber-300' },
+        { v: 'Dibatalkan', label: 'Dibatalkan', icon: 'fa-times-circle', on: 'bg-gray-600 text-white border-gray-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-gray-300' }
+      ];
+      wrap.innerHTML = defs.map(function (d) {
+        var active = cur === d.v;
+        return '<button type="button" onclick="setFilterStatusTrx(\'' + d.v + '\')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ' + (active ? d.on : d.off) + '"><i class="fas ' + d.icon + '"></i>' + d.label + '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ' + (active ? 'bg-white/25' : 'bg-gray-100 text-gray-600') + '">' + c[d.v] + '</span></button>';
+      }).join('');
+    }
+    function setFilterStatusTrx(v) {
+      var sel = document.getElementById('filter-status-trx');
+      if (sel) sel.value = (sel.value === v ? '' : v);
+      filterTransaksi();
+    }
+    function lihatDetailTrx(id) {
+      var modal = document.getElementById('modal-detail-trx');
+      var content = document.getElementById('modal-detail-trx-content');
+      if (!content) return;
+      content.innerHTML = '<div class="text-center py-6 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat...</div>';
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { content.innerHTML = '<p class="text-red-500 text-sm text-center py-4">' + escHtml(res.message) + '</p>'; return; }
+          var h = res.data.header; var d = res.data.details;
+          var stColor = { Selesai: 'badge-aktif', Pending: 'badge-pending', Dibatalkan: 'badge-nonaktif', 'Menunggu Konfirmasi': 'bg-amber-100 text-amber-800' };
+          // BUG FIX #1: Konten modal diisi via innerHTML ke #modal-detail-trx-content.
+          // Elemen statik di view_dash_modals.html (dt-anggota, dt-status-badge, dll) tidak
+          // pernah diisi oleh JS — modal tersebut selalu menampilkan '—'.
+          // Solusi: isi konten selengkapnya melalui innerHTML (pola yang sudah ada) dan
+          // hilangkan ketergantungan pada elemen statik yang tidak pernah diisi.
+          // BUG FIX #7: Cek role admin sebelumnya hanya === 'Admin', tidak mencakup
+          // Super_Admin/Bendahara/Operator yang juga perlu akses tombol aksi.
+          var ADMIN_ROLES_FE = ['Super_Admin', 'Admin', 'Bendahara', 'Operator'];
+          var isAdminRole = APP.user && ADMIN_ROLES_FE.indexOf(APP.user.role) !== -1;
+          content.innerHTML =
+            '<div class="bg-gray-50 rounded-xl p-4 mb-4 text-sm space-y-1.5">' +
+            '<div class="flex justify-between"><span class="text-gray-500">ID Transaksi</span><span class="font-mono font-semibold text-xs">' + escHtml(h.ID_Transaksi) + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-gray-500">Tanggal</span><span class="font-semibold text-xs">' + escHtml(h.Tgl_Transaksi || '—') + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-gray-500">Anggota</span><span class="font-semibold">' + escHtml(h.Nama_Anggota || '—') + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-gray-500">Status</span><span class="text-xs px-2 py-0.5 rounded-full font-semibold ' + (stColor[h.Status] || 'bg-gray-100 text-gray-500') + '">' + escHtml(h.Status || '—') + '</span></div>' +
+            (h.Catatan ? '<div class="flex justify-between"><span class="text-gray-500">Catatan</span><span class="font-semibold text-right text-xs max-w-[60%]">' + escHtml(h.Catatan) + '</span></div>' : '') + '</div>' +
+            '<h4 class="font-bold text-gray-700 text-sm mb-3">Detail Produk</h4>' +
+            '<div class="space-y-2 mb-4">' +
+            (d.length ? d.map(function (item) { return '<div class="flex justify-between items-center py-2 border-b border-gray-50 last:border-0 text-sm"><span class="text-gray-700">' + escHtml(item.Nama_Produk) + ' <span class="text-gray-400">×' + item.Jumlah + '</span></span><span class="font-semibold">' + formatRp(item.Subtotal) + '</span></div>'; }).join('') :
+              '<p class="text-gray-400 text-xs text-center py-4">Tidak ada detail produk.</p>') + '</div>' +
+            '<div class="bg-primary-50 rounded-xl p-3 flex justify-between font-bold text-gray-800"><span>Total Bayar</span><span class="text-primary-700">' + formatRp(h.Total) + '</span></div>' +
+            (isAdminRole ?
+              (h.Status === 'Menunggu Konfirmasi'
+                ? '<div class="mt-3 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-700"><i class="fas fa-info-circle mr-1"></i>Pesanan ini menunggu konfirmasi pembayaran. Lakukan <strong>Konfirmasi</strong> atau <strong>Tolak</strong> di menu <strong>Verifikasi Pembayaran</strong>.</div>'
+                : (h.Status !== 'Dibatalkan'
+                  ? '<div class="mt-3 flex gap-2">' +
+                  (h.Status !== 'Selesai' ? '<button onclick="ubahStatusTrx(\'' + escHtml(h.ID_Transaksi) + '\',\'Selesai\')" class="flex-1 py-2 text-xs font-bold bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition">✓ Selesai</button>' : '') +
+                  '<button onclick="ubahStatusTrx(\'' + escHtml(h.ID_Transaksi) + '\',\'Dibatalkan\')" class="flex-1 py-2 text-xs font-bold bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition">✕ Batalkan</button>' +
+                  '</div>'
+                  : ''))
+              : '');
+        })
+        .withFailureHandler(function (e) { content.innerHTML = '<p class="text-red-500 text-sm text-center py-4">Gagal: ' + escHtml(e.message) + '</p>'; })
+        .getDetailTransaksi(APP.token, id);
+    }
+    function ubahStatusTrx(id, status) {
+      // BUG FIX #8: guard APP.token agar tidak memanggil server dengan token null
+      if (!APP.token) { showToast('Sesi tidak aktif. Silakan login ulang.', 'error'); return; }
+      var proceed = function () {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res.success) { showToast(res.message, 'error'); return; }
+            showToast(res.message, 'success');
+            // BUG FIX #2: Gunakan closeModal() yang merupakan helper standar aplikasi
+            // untuk menutup modal, bukan manipulasi classList secara manual yang dapat
+            // melewatkan side-effect (misalnya reset state) di dalam closeModal().
+            closeModal('modal-detail-trx');
+            loadAllTransaksi();
+          })
+          .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+          .updateStatusTransaksi(APP.token, id, status);
+      };
+      if (status === 'Dibatalkan') {
+        Swal.fire({
+          title: 'Batalkan Transaksi?',
+          html: 'Transaksi <strong>' + escHtml(id) + '</strong> akan ditandai <strong>Dibatalkan</strong>. Tindakan ini sebaiknya hanya dilakukan bila transaksi memang batal.',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Ya, Batalkan',
+          cancelButtonText: 'Kembali',
+          confirmButtonColor: '#dc2626'
+        }).then(function (r) { if (r.isConfirmed) proceed(); });
+      } else {
+        proceed();
+      }
+    }
+    
+    // === Modal Pilih Voucher Checkout ===
+    var _mpvcFilter = 'pembelian';
+    var _mpvcVoucherData = [];
+    var _mpvcSelectedKode = '';
+    
+    function showModalPilihVoucherCheckout() {
+      _mpvcFilter = 'pembelian';
+      // BUG FIX #6: _mpvcSelectedKode diinisialisasi dari voucher aktif sebelum
+      // _mpvcVoucherData di-reset. Urutan sebelumnya: set _mpvcSelectedKode → reset
+      // _mpvcVoucherData → renderMpvcList (yang memanggil updateMpvcTotalDiskon) → saat
+      // itu _mpvcVoucherData masih [] sehingga find() gagal menemukan voucher terpilih.
+      // Solusi: inisialisasi _mpvcSelectedKode SETELAH renderMpvcList, atau jangan
+      // reset _mpvcVoucherData di sini (biarkan renderMpvcList yang mengisinya).
+      _mpvcVoucherData = [];
+      _mpvcSelectedKode = '';           // reset dulu, akan diisi kembali oleh renderMpvcList
+      
+      var modal = document.getElementById('modal-pilih-voucher-checkout');
+      if (!modal) return;
+      
+      // Reset UI
+      document.getElementById('mpvc-tabs').classList.remove('hidden');
+      document.getElementById('mpvc-btn-terapkan').disabled = true;
+      document.getElementById('mpvc-btn-terapkan').classList.add('opacity-60', 'cursor-not-allowed');
+      document.getElementById('mpvc-total-diskon').textContent = '−Rp 0';
+      
+      // Set tab aktif
+      document.getElementById('mpvc-tab-pembelian').className = 'flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-primary-200 bg-primary-50 text-primary-700';
+      document.getElementById('mpvc-tab-cicilan').className = 'flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-transparent text-gray-600 hover:bg-gray-50';
+      
+      // BUG FIX #6 (lanjutan): Restore kode yang sebelumnya terpilih SETELAH
+      // renderMpvcList() mengisi _mpvcVoucherData, agar updateMpvcTotalDiskon()
+      // dapat menemukan voucher dan menampilkan nilai diskon yang benar.
+      var prevKode = (APP._voucherCheckout && APP._voucherCheckout.kode) || '';
+      renderMpvcList(prevKode);
+      
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    
+    function tutupModalPilihVoucherCheckout() {
+      var modal = document.getElementById('modal-pilih-voucher-checkout');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    
+    function setMpvcFilter(tipe) {
+      _mpvcFilter = tipe;
+      
+      // Update tab styling
+      if (tipe === 'pembelian') {
+        document.getElementById('mpvc-tab-pembelian').className = 'flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-primary-200 bg-primary-50 text-primary-700';
+        document.getElementById('mpvc-tab-cicilan').className = 'flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-transparent text-gray-600 hover:bg-gray-50';
+      } else {
+        document.getElementById('mpvc-tab-pembelian').className = 'flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-transparent text-gray-600 hover:bg-gray-50';
+        document.getElementById('mpvc-tab-cicilan').className = 'flex-1 min-w-max px-4 py-2 rounded-lg text-xs font-semibold transition border border-primary-200 bg-primary-50 text-primary-700';
+      }
+      
+      renderMpvcList();
+    }
+    
+    function renderMpvcList(restoreKode) {
+      var listEl = document.getElementById('mpvc-list');
+      if (!listEl) return;
+      
+      var data = (APP._voucherData && APP._voucherData.aktif) || [];
+      var filtered = data.filter(function (v) {
+        var tipe = String(v.tipe || '').toUpperCase();
+        if (_mpvcFilter === 'pembelian') {
+          // BUG FIX #5: Sebelumnya juga memfilter tipe MIN_BELANJA dan KATEGORI yang
+          // tidak dikenali oleh API validasiVoucher (hanya DISKON yang valid untuk
+          // pembelian). Tipe tidak dikenal akan menyebabkan error saat terapkanVoucherCheckoutModal.
+          // Sekarang hanya tipe DISKON yang diizinkan untuk tab pembelian.
+          return tipe === 'DISKON';
+        } else {
+          return tipe === 'DISKON_ANGSURAN';
+        }
+      });
+      
+      _mpvcVoucherData = filtered;
+      
+      // BUG FIX #6 (lanjutan): Setelah _mpvcVoucherData terisi, restore kode yang
+      // sebelumnya terpilih jika voucher masih ada di daftar aktif.
+      if (restoreKode) {
+        var found = false;
+        for (var ri = 0; ri < _mpvcVoucherData.length; ri++) {
+          if (_mpvcVoucherData[ri].kode === restoreKode) { found = true; break; }
+        }
+        _mpvcSelectedKode = found ? restoreKode : '';
+      }
+      
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="py-10 text-center text-gray-400 text-sm"><i class="fas fa-ticket-alt text-4xl mb-3 text-gray-200"></i><p>Belum ada voucher ' + (_mpvcFilter === 'pembelian' ? 'belanja' : 'cicilan') + ' aktif</p></div>';
+        document.getElementById('mpvc-btn-terapkan').disabled = true;
+        document.getElementById('mpvc-btn-terapkan').classList.add('opacity-60', 'cursor-not-allowed');
+        return;
+      }
+      
+      var rows = filtered.map(function (v) {
+        var kode = String(v.kode);
+        var nilai = Number(v.nilai) || 0;
+        var tipe = String(v.tipe || '').toUpperCase();
+        var tipeLabel = tipe === 'DISKON_ANGSURAN' ? 'Cicilan' : 'Belanja';
+        var labelKls = tipe === 'DISKON_ANGSURAN'
+          ? 'bg-purple-100 text-purple-700 border border-purple-200'
+          : 'bg-blue-100 text-blue-700 border border-blue-200';
+        var exp = v.tglExpired ? ('Berlaku s/d ' + escHtml(v.tglExpired)) : '';
+        var isSel = _mpvcSelectedKode === kode;
+        
+        return '<label class="vp-item' + (isSel ? ' selected' : '') + '" data-kode="' + kode + '" onclick="selectMpvcVoucher(\'' + kode + '\', this)">' +
+          '<input type="radio" name="mpvc-voucher" value="' + kode + '" ' + (isSel ? 'checked' : '') + ' class="hidden"/>' +
+          '<span class="vp-radio-mark"></span>' +
+          '<span class="vp-content">' +
+          '<span class="vp-title"><code>' + kode + '</code>' +
+          '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ' + labelKls + '">' + tipeLabel + '</span>' +
+          '<span class="text-[11px] font-bold text-amber-700">−' + formatRp(nilai) + '</span>' +
+          '</span>' +
+          (exp ? '<span class="vp-meta">' + exp + '</span>' : '') +
+          '</span>' +
+          '<i class="fas fa-check vp-check-icon"></i>' +
+          '</label>';
+      }).join('');
+      
+      listEl.innerHTML = rows;
+      
+      // Jika ada voucher yang di-restore, aktifkan tombol Terapkan
+      if (_mpvcSelectedKode) {
+        document.getElementById('mpvc-btn-terapkan').disabled = false;
+        document.getElementById('mpvc-btn-terapkan').classList.remove('opacity-60', 'cursor-not-allowed');
+      }
+      updateMpvcTotalDiskon();
+    }
+    
+    function selectMpvcVoucher(kode, el) {
+      _mpvcSelectedKode = kode;
+      
+      // Update UI
+      var items = document.querySelectorAll('#mpvc-list .vp-item');
+      items.forEach(function (item) {
+        item.classList.remove('selected');
+      });
+      if (el) el.classList.add('selected');
+      
+      updateMpvcTotalDiskon();
+      document.getElementById('mpvc-btn-terapkan').disabled = false;
+      document.getElementById('mpvc-btn-terapkan').classList.remove('opacity-60', 'cursor-not-allowed');
+    }
+    
+    function updateMpvcTotalDiskon() {
+      var total = 0;
+      if (_mpvcSelectedKode) {
+        var v = _mpvcVoucherData.find(function (x) { return x.kode === _mpvcSelectedKode; });
+        if (v) total = Number(v.nilai) || 0;
+      }
+      document.getElementById('mpvc-total-diskon').textContent = '−' + formatRp(total);
+    }
+    
+    function terapkanVoucherCheckoutModal() {
+      if (!_mpvcSelectedKode) {
+        showToast('Pilih voucher terlebih dahulu.', 'warning');
+        return;
+      }
+      
+      var v = _mpvcVoucherData.find(function (x) { return x.kode === _mpvcSelectedKode; });
+      if (!v) return;
+      
+      // Terapkan voucher ke checkout
+      var inp = document.getElementById('co-voucher');
+      if (inp) inp.value = v.kode;
+      _runValidasiVoucherPreviewCheckout_(v.kode);
+      
+      tutupModalPilihVoucherCheckout();
+    }
+    
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var m = document.getElementById('modal-pilih-voucher-checkout');
+      if (m && !m.classList.contains('hidden')) {
+        tutupModalPilihVoucherCheckout();
+      }
+      m = document.getElementById('modal-detail-trx');
+      if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    });
+  </script>

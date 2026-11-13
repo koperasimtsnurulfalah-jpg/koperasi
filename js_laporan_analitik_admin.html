@@ -1,0 +1,1264 @@
+<script>
+    var _analitikCache = null;
+    function initAnalTahun() {
+      var sel = document.getElementById('anal-tahun'); if (!sel) return;
+      var now = new Date().getFullYear(); sel.innerHTML = '';
+      for (var y = now; y >= now - 3; y--) { var o = document.createElement('option'); o.value = y; o.textContent = y; sel.appendChild(o); }
+    }
+    function loadAnalitik() {
+      var bulan = document.getElementById('anal-bulan') ? document.getElementById('anal-bulan').value : 0;
+      var tahun = document.getElementById('anal-tahun') ? document.getElementById('anal-tahun').value : new Date().getFullYear();
+      setLoading('btn-tampilkan-analitik', true, 'Memuat…', '<i class="fas fa-chart-line"></i>Tampilkan');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-tampilkan-analitik', false, '', '<i class="fas fa-chart-line"></i>Tampilkan');
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          _analitikCache = res.data;
+          renderRingkasanEksekutif(res.data.ringkasan || {});
+          renderHeatmap(res.data.heatmap || { grid: [], maxVal: 0 });
+          renderForecastingStok(res.data.forecasting || []);
+          renderCohort(res.data.cohort || []);
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-tampilkan-analitik', false, '', '<i class="fas fa-chart-line"></i>Tampilkan');
+          showToast('Gagal: ' + e.message, 'error');
+        })
+        .getAnalitikLanjutan(APP.token, bulan, tahun);
+    }
+    function renderRingkasanEksekutif(r) {
+      setText('eks-omzet', formatRp(r.omzet || 0));
+      setText('eks-trx', (r.transaksi || 0) + ' transaksi');
+      setText('eks-simpanan', formatRp(r.simpanan || 0));
+      setText('eks-top-produk', r.topProduk ? escHtml(r.topProduk.nama || '—') : '—');
+      var deltaOmz = document.getElementById('eks-delta-omzet');
+      if (deltaOmz) {
+        var hasOmz = r.deltaOmzet !== null && r.deltaOmzet !== undefined;
+        deltaOmz.textContent = hasOmz ? (r.deltaOmzet >= 0 ? '▲' : '▼') + Math.abs(r.deltaOmzet) + '% vs bln lalu' : '';
+        deltaOmz.className = 'text-xs ' + (!hasOmz ? 'text-white/50' : (r.deltaOmzet >= 0 ? 'text-green-300' : 'text-red-300'));
+      }
+      var deltaTrx = document.getElementById('eks-delta-trx');
+      if (deltaTrx) {
+        var hasTrx = r.deltaTrx !== null && r.deltaTrx !== undefined;
+        deltaTrx.textContent = hasTrx ? (r.deltaTrx >= 0 ? '▲' : '▼') + Math.abs(r.deltaTrx) + '% vs bln lalu' : '';
+        deltaTrx.className = 'text-xs ' + (!hasTrx ? 'text-white/50' : (r.deltaTrx >= 0 ? 'text-green-300' : 'text-red-300'));
+      }
+    }
+    function renderHeatmap(heatmap) {
+      var container = document.getElementById('heatmap-container');
+      if (!container) return;
+      if (!heatmap.grid || !heatmap.grid.length) {
+        container.innerHTML = '<div class="text-xs text-gray-400 py-6 text-center">Tidak ada data transaksi untuk periode ini.</div>'; return;
+      }
+      var HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      var maxVal = heatmap.maxVal || 1;
+      var html = '<div class="text-xs text-gray-400 mb-2 flex items-center gap-1">';
+      html += '<div class="w-10 flex-shrink-0"></div>';
+      for (var h = 0; h < 24; h++) html += '<div class="flex-1 text-center" style="min-width:18px">' + (h % 6 === 0 ? h : '') + '</div>';
+      html += '</div>';
+      for (var d = 0; d < 7; d++) {
+        html += '<div class="flex items-center gap-1 mb-1">';
+        html += '<div class="w-10 flex-shrink-0 text-xs text-gray-500 font-semibold">' + HARI[d] + '</div>';
+        for (var hh = 0; hh < 24; hh++) {
+          var val = (heatmap.grid[d] && heatmap.grid[d][hh]) ? heatmap.grid[d][hh] : 0;
+          var level = val === 0 ? 0 : Math.min(5, Math.ceil((val / maxVal) * 5));
+          html += '<div class="heatmap-cell hm-' + level + '" title="' + HARI[d] + ' jam ' + hh + ':00 — ' + val + ' transaksi" style="min-width:18px;aspect-ratio:1"></div>';
+        }
+        html += '</div>';
+      }
+      container.innerHTML = html;
+    }
+    function renderForecastChips(all) {
+      var wrap = document.getElementById('forecast-stat-chips');
+      if (!wrap) return;
+      all = all || (APP._forecastingAll || []);
+      var c = { '': all.length, kritis: 0, waspada: 0, aman: 0 };
+      all.forEach(function (p) { if (c.hasOwnProperty(p.statusForecast)) c[p.statusForecast]++; });
+      var cur = APP._forecastFilter || '';
+      var defs = [
+        { v: '', label: 'Semua', icon: 'fa-boxes', on: 'bg-primary-600 text-white border-primary-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-primary-300' },
+        { v: 'kritis', label: 'Kritis', icon: 'fa-circle', on: 'bg-red-500 text-white border-red-500', off: 'bg-white text-gray-600 border-gray-200 hover:border-red-300' },
+        { v: 'waspada', label: 'Waspada', icon: 'fa-circle', on: 'bg-amber-500 text-white border-amber-500', off: 'bg-white text-gray-600 border-gray-200 hover:border-amber-300' },
+        { v: 'aman', label: 'Aman', icon: 'fa-circle', on: 'bg-green-600 text-white border-green-600', off: 'bg-white text-gray-600 border-gray-200 hover:border-green-300' }
+      ];
+      wrap.innerHTML = defs.map(function (d) {
+        var active = cur === d.v;
+        return '<button type="button" onclick="setFilterForecast(\'' + d.v + '\')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ' + (active ? d.on : d.off) + '"><i class="fas ' + d.icon + ' text-[8px]"></i>' + d.label + '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ' + (active ? 'bg-white/25' : 'bg-gray-100 text-gray-600') + '">' + c[d.v] + '</span></button>';
+      }).join('');
+    }
+    function setFilterForecast(v) {
+      APP._forecastFilter = (APP._forecastFilter === v ? '' : v);
+      renderForecastingStok();
+    }
+    function renderForecastingStok(data) {
+      if (arguments.length) APP._forecastingAll = data || [];
+      var all = APP._forecastingAll || [];
+      var el = document.getElementById('forecasting-list');
+      if (!el) return;
+      renderForecastChips(all);
+      if (!all.length) { el.innerHTML = '<div class="text-xs text-gray-400 py-4 text-center">Belum ada data penjualan yang cukup untuk forecasting.</div>'; return; }
+      var f = APP._forecastFilter || '';
+      var rows = f ? all.filter(function (p) { return p.statusForecast === f; }) : all;
+      if (!rows.length) { el.innerHTML = '<div class="text-xs text-gray-400 py-4 text-center">Tidak ada produk pada kategori ini.</div>'; return; }
+      var ikonStatus = { kritis: '🔴', waspada: '🟡', aman: '🟢' };
+      el.innerHTML = rows.map(function (p) {
+        var cls = 'forecast-' + p.statusForecast;
+        var hariTxt = p.hariHabis !== null ? 'Estimasi habis ~' + p.hariHabis + ' hari lagi' : 'Tidak terjual — stok aman';
+        return '<div class="border rounded-xl p-3 ' + cls + ' flex items-center gap-3">' +
+          '<div class="text-lg">' + (ikonStatus[p.statusForecast] || '⚪') + '</div>' +
+          '<div class="flex-1 min-w-0">' +
+          '<p class="text-sm font-semibold text-gray-800 truncate">' + escHtml(p.nama) + '</p>' +
+          '<p class="text-xs text-gray-500">' + hariTxt + ' · Rata ' + p.rataPerBulan + ' pcs/bln · Terjual 3bln: ' + p.terjual3Bln + ' pcs</p>' +
+          '</div>' +
+          '<div class="text-right flex-shrink-0"><p class="text-sm font-bold text-gray-800">' + p.stok + ' pcs</p><p class="text-xs text-gray-400">Stok saat ini</p></div>' +
+          '</div>';
+      }).join('');
+    }
+    function renderCohort(cohortData) {
+      var el = document.getElementById('cohort-table');
+      if (!el) return;
+      if (!cohortData.length) { el.innerHTML = '<div class="text-xs text-gray-400 py-4 text-center">Data cohort tidak tersedia. Minimal dibutuhkan data 2 bulan.</div>'; return; }
+      var maxBulanKe = 0;
+      cohortData.forEach(function (c) { if (c.retensi.length > maxBulanKe) maxBulanKe = c.retensi.length; });
+      var bulanHeaders = '';
+      for (var m = 0; m < maxBulanKe; m++) bulanHeaders += '<th class="cohort-cell text-gray-500 font-semibold">' + (m === 0 ? 'Bln 0' : '+' + m + ' bln') + '</th>';
+      var rows = cohortData.map(function (c) {
+        var cells = c.retensi.map(function (r) {
+          var pct = r.pct;
+          var cls = pct >= 50 ? 'c-high' : (pct >= 25 ? 'c-mid' : (pct > 0 ? 'c-low' : 'c-zero'));
+          return '<td class="cohort-cell ' + cls + '">' + (r.bulanKe === 0 ? '100%' : pct + '%') + '</td>';
+        }).join('');
+        return '<tr><td class="px-3 py-2 text-xs font-semibold text-gray-700 whitespace-nowrap">' + escHtml(c.label) + '</td>' +
+          '<td class="px-3 py-2 text-xs text-gray-500 text-center">' + c.total + '</td>' + cells + '</tr>';
+      }).join('');
+      el.innerHTML = '<table class="w-full text-xs"><thead><tr>' +
+        '<th class="text-left px-3 py-2 text-gray-500 font-semibold">Kohort</th>' +
+        '<th class="text-center px-3 py-2 text-gray-500 font-semibold">Total</th>' + bulanHeaders + '</tr></thead>' +
+        '<tbody>' + rows + '</tbody></table>';
+    }
+    function loadRoleManagement() {
+      renderMatrixIzin();
+      loadDaftarAdmin();
+    }
+    function renderMatrixIzin() {
+      var tbody = document.getElementById('matrix-tbody');
+      if (!tbody) return;
+      var ROLES4 = ['Super_Admin', 'Admin', 'Bendahara', 'Operator'];
+      var LABEL_AKSI = {
+        'proses_transaksi': 'Proses Transaksi', 'lihat_stok': 'Lihat Stok & Produk',
+        'approve_cicilan': 'Approve Cicilan', 'kelola_simpanan': 'Kelola Simpanan',
+        'lihat_laporan': 'Lihat Laporan', 'kelola_anggota': 'Kelola Anggota',
+        'kelola_produk': 'Edit Produk', 'kelola_poin': 'Kelola Poin',
+        'kelola_pengumuman': 'Kelola Pengumuman', 'lihat_analitik': 'Analitik Lanjutan',
+        'kirim_wa': 'Kirim Notif WA', 'export_data': 'Export Data XLSX',
+        'backup_data': 'Backup Data', 'kelola_pengaturan': 'Pengaturan Sistem',
+        'hapus_anggota': 'Hapus Permanen', 'kelola_role': 'Kelola Role',
+      };
+      var PM = {
+        'proses_transaksi': ['Super_Admin', 'Admin', 'Bendahara', 'Operator'],
+        'lihat_stok': ['Super_Admin', 'Admin', 'Bendahara', 'Operator'],
+        'approve_cicilan': ['Super_Admin', 'Admin', 'Bendahara'],
+        'kelola_simpanan': ['Super_Admin', 'Admin', 'Bendahara'],
+        'lihat_laporan': ['Super_Admin', 'Admin', 'Bendahara'],
+        'kelola_anggota': ['Super_Admin', 'Admin'],
+        'kelola_produk': ['Super_Admin', 'Admin'],
+        'kelola_poin': ['Super_Admin', 'Admin'],
+        'kelola_pengumuman': ['Super_Admin', 'Admin'],
+        'lihat_analitik': ['Super_Admin', 'Admin', 'Bendahara'],
+        'kirim_wa': ['Super_Admin', 'Admin', 'Bendahara'],
+        'export_data': ['Super_Admin', 'Admin', 'Bendahara'],
+        'backup_data': ['Super_Admin', 'Admin'],
+        'kelola_pengaturan': ['Super_Admin'],
+        'hapus_anggota': ['Super_Admin'],
+        'kelola_role': ['Super_Admin'],
+      };
+      tbody.innerHTML = Object.keys(PM).map(function (aksi, i) {
+        var cells = ROLES4.map(function (r) {
+          var ok = PM[aksi].indexOf(r) !== -1;
+          return '<td class="text-center px-2 py-2">' + (ok ? '<i class="fas fa-check text-green-500"></i>' : '<i class="fas fa-times text-gray-200"></i>') + '</td>';
+        }).join('');
+        return '<tr class="' + (i % 2 === 0 ? 'bg-gray-50' : '') + ' border-b border-gray-50"><td class="px-3 py-2 text-xs text-gray-700 font-medium">' + (LABEL_AKSI[aksi] || aksi) + '</td>' + cells + '</tr>';
+      }).join('');
+    }
+    function loadDaftarAdmin() {
+      var tbody = document.getElementById('tbody-daftar-admin');
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="3" class="px-5 py-8 text-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</td></tr>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) {
+            tbody.innerHTML = '<tr><td colspan="3" class="px-5 py-6 text-center text-red-400 text-sm">' + escHtml(res.message) + '</td></tr>'; return;
+          }
+          var data = res.data || [];
+          if (!data.length) { tbody.innerHTML = '<tr><td colspan="3" class="px-5 py-6 text-center text-gray-400 text-sm">Belum ada pengguna admin.</td></tr>'; return; }
+          var validRoles = ['Super_Admin', 'Admin', 'Bendahara', 'Operator'];
+          tbody.innerHTML = data.map(function (a) {
+            // BUG FIX #6: a.role bisa null/undefined jika data dari server tidak lengkap.
+            // String(a.role || '').replace() mencegah TypeError "Cannot read property
+            // 'replace' of null" yang sebelumnya bisa crash seluruh render daftar admin.
+            var roleStr = String(a.role || '');
+            var badgeCls = 'role-badge role-' + roleStr;
+            var opts = validRoles.map(function (r) { return '<option value="' + r + '"' + (r === a.role ? ' selected' : '') + '>' + r.replace('_', ' ') + '</option>'; }).join('');
+            return '<tr class="border-b border-gray-50 hover:bg-gray-50">' +
+              '<td class="px-5 py-3"><p class="font-semibold text-sm text-gray-800">' + escHtml(a.nama) + '</p><p class="text-xs text-gray-400">' + escHtml(a.email) + '</p></td>' +
+              '<td class="px-4 py-3 text-center"><span class="' + badgeCls + '">' + escHtml(roleStr.replace('_', ' ')) + '</span></td>' +
+              '<td class="px-4 py-3 text-center"><div class="flex items-center justify-center gap-2">' +
+              '<select class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs" id="role-sel-' + escHtml(a.id) + '">' + opts + '</select>' +
+              '<button onclick="doUbahRole(\'' + escHtml(a.id) + '\',\'' + escHtml(a.nama) + '\')" class="px-2.5 py-1.5 bg-primary-700 text-white text-xs font-bold rounded-lg hover:bg-primary-800 transition">Simpan</button>' +
+              '</div></td></tr>';
+          }).join('');
+          var logEl = document.getElementById('log-role-list');
+          if (logEl) {
+            google.script.run
+              .withSuccessHandler(function (logRes) {
+                if (!logRes.success || !logRes.data.length) { logEl.innerHTML = '<div class="text-xs text-gray-400 text-center py-2">Belum ada log perubahan role.</div>'; return; }
+                logEl.innerHTML = logRes.data.filter(function (l) { return String(l['Aksi'] || '').includes('UBAH_ROLE'); }).slice(0, 10).map(function (l) {
+                  return '<div class="flex items-center gap-2 py-1.5 border-b border-gray-50 last:border-0">' +
+                    '<i class="fas fa-key text-gray-300 text-xs flex-shrink-0"></i>' +
+                    '<div class="flex-1 min-w-0"><p class="text-xs text-gray-700 truncate">' + escHtml(l['Keterangan'] || '—') + '</p>' +
+                    '<p class="text-xs text-gray-400">' + escHtml(l['Waktu'] || '') + '</p></div></div>';
+                }).join('') || '<div class="text-xs text-gray-400 text-center py-2">Belum ada log perubahan role.</div>';
+              })
+              .withFailureHandler(function () { })
+              .getLogAktivitas(APP.token, 20);
+          }
+        })
+        .withFailureHandler(function (e) { tbody.innerHTML = '<tr><td colspan="3" class="px-5 py-6 text-center text-red-400 text-sm">' + escHtml(e.message) + '</td></tr>'; })
+        .getDaftarAdmin(APP.token);
+    }
+    function doUbahRole(idAnggota, namaAnggota) {
+      var sel = document.getElementById('role-sel-' + idAnggota);
+      if (!sel) return;
+      var roleBaru = sel.value;
+      Swal.fire({
+        title: 'Ubah Role?',
+        html: 'Ubah role <strong>' + escHtml(namaAnggota) + '</strong> menjadi <strong>' + escHtml(roleBaru.replace('_', ' ')) + '</strong>?',
+        icon: 'warning', showCancelButton: true,
+        confirmButtonText: 'Ya, Ubah', cancelButtonText: 'Batal', confirmButtonColor: '#047857'
+      }).then(function (r) {
+        if (!r.isConfirmed) return;
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res.success) { showToast(res.message, 'error'); return; }
+            showToast(res.message, 'success');
+            loadDaftarAdmin();
+          })
+          .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+          .ubahRoleAnggota(APP.token, idAnggota, roleBaru);
+      });
+    }
+    function openModalTambahAdmin() {
+      ['adm-new-nama', 'adm-new-email', 'adm-new-nohp', 'adm-new-pw'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+      var modal = document.getElementById('modal-tambah-admin');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function doTambahAdminBaru() {
+      // BUG FIX #5: Ganti optional chaining (?.) ke pattern ES5 yang konsisten
+      // dengan seluruh codebase. Optional chaining tidak digunakan di file JS lain
+      // sehingga menimbulkan inkonsistensi gaya penulisan.
+      // Sekaligus tambahkan validasi format email yang sebelumnya tidak ada.
+      var elNama  = document.getElementById('adm-new-nama');
+      var elEmail = document.getElementById('adm-new-email');
+      var elNohp  = document.getElementById('adm-new-nohp');
+      var elRole  = document.getElementById('adm-new-role');
+      var elPw    = document.getElementById('adm-new-pw');
+      var nama  = (elNama  ? elNama.value  : '').trim();
+      var email = (elEmail ? elEmail.value : '').trim();
+      var nohp  = (elNohp  ? elNohp.value  : '').trim();
+      var role  = (elRole  ? elRole.value  : '') || 'Operator';
+      var pw    = (elPw    ? elPw.value    : '').trim();
+      if (!nama || !email || !pw) { showToast('Nama, email, dan password wajib diisi.', 'warning'); return; }
+      // BUG FIX #5 (lanjutan): validasi format email — sebelumnya tidak ada,
+      // email kosong dan format invalid bisa lolos ke backend.
+      var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRe.test(email)) { showToast('Format email tidak valid.', 'warning'); return; }
+      if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
+      setLoading('btn-simpan-admin-baru', true, 'Menyimpan…', '<i class="fas fa-user-plus"></i>Tambah');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-simpan-admin-baru', false, '', '<i class="fas fa-user-plus"></i>Tambah');
+          closeModal('modal-tambah-admin');
+          if (!res.success) { showToast(res.message, 'error', 5000); return; }
+          showToast('Akun admin baru berhasil dibuat.', 'success');
+          loadDaftarAdmin();
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-simpan-admin-baru', false, '', '<i class="fas fa-user-plus"></i>Tambah');
+          showToast('Gagal: ' + e.message, 'error');
+        })
+        .tambahAdminBaru(APP.token, { nama_lengkap: nama, email: email, no_hp: nohp, password: pw, role: role });
+    }
+    function loadWaEkspor() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) return;
+          var pg = res.data || {};
+          var prov = document.getElementById('wa-provider'); if (prov && pg.wa_api_provider) prov.value = pg.wa_api_provider;
+          var tok = document.getElementById('wa-api-token'); if (tok && pg.wa_api_token) tok.value = pg.wa_api_token;
+          var no = document.getElementById('wa-admin-no'); if (no && pg.wa_admin) no.value = pg.wa_admin;
+          var eks = document.getElementById('laporan-eks-email'); if (eks && pg.laporan_eksekutif_email) eks.value = pg.laporan_eksekutif_email;
+          var apiK = document.getElementById('api-key-input'); if (apiK && pg.api_key_publik) apiK.value = pg.api_key_publik;
+          updateApiUrlExample();
+        })
+        .withFailureHandler(function () { })
+        .getPengaturan(APP.token);
+      loadLogWA();
+    }
+    function simpanKonfigurasiWA() {
+      // BUG FIX #5 (lanjutan): ganti optional chaining (?.) ke ES5 pattern
+      var elProv = document.getElementById('wa-provider');
+      var elTok  = document.getElementById('wa-api-token');
+      var elNoAdm = document.getElementById('wa-admin-no');
+      var prov  = elProv  ? elProv.value  : 'fonnte';
+      var token = elTok   ? elTok.value   : '';
+      var noAdm = elNoAdm ? elNoAdm.value : '';
+      if (!token) { showToast('Token API WA tidak boleh kosong.', 'warning'); return; }
+      var updates = { wa_api_provider: prov, wa_api_token: token, wa_admin: noAdm };
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.success) showToast('Konfigurasi WA berhasil disimpan.', 'success');
+          else showToast(res.message, 'error');
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .updatePengaturanBatch(APP.token, updates);
+    }
+    function doTestKoneksiWA() {
+      setLoading('btn-test-wa', true, 'Mengirim…', '<i class="fas fa-paper-plane"></i>Test Kirim');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-test-wa', false, '', '<i class="fas fa-paper-plane"></i>Test Kirim');
+          if (res.success) { showToast(' Pesan WA test berhasil terkirim!', 'success', 5000); loadLogWA(); }
+          else showToast('❌ ' + res.message, 'error', 6000);
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-test-wa', false, '', '<i class="fas fa-paper-plane"></i>Test Kirim');
+          showToast('Gagal: ' + e.message, 'error');
+        })
+        .testKoneksiWA(APP.token);
+    }
+    function loadLogWA() {
+      var el = document.getElementById('log-wa-list');
+      if (!el) return;
+      el.innerHTML = '<div class="text-xs text-gray-400 py-2 text-center"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat...</div>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success || !res.data.length) { el.innerHTML = '<div class="text-xs text-gray-400 py-4 text-center">Belum ada log pengiriman WA.</div>'; return; }
+          el.innerHTML = res.data.map(function (l) {
+            var ok = String(l['Status'] || '') === 'Terkirim';
+            return '<div class="flex items-start gap-2 py-2 border-b border-gray-50 last:border-0">' +
+              '<i class="fas fa-' + (ok ? 'check-circle text-green-500' : 'times-circle text-red-400') + ' text-xs mt-0.5 flex-shrink-0"></i>' +
+              '<div class="flex-1 min-w-0">' +
+              '<p class="text-xs text-gray-700 font-semibold">' + escHtml(l['No_HP'] || '—') + '</p>' +
+              '<p class="text-xs text-gray-400 truncate">' + escHtml((l['Pesan'] || '').substring(0, 60)) + '</p>' +
+              '<p class="text-xs text-gray-300">' + escHtml(l['Tgl'] || '—') + '</p>' +
+              '</div>' +
+              '<span class="text-xs font-bold flex-shrink-0 ' + (ok ? 'text-green-500' : 'text-red-400') + '">' + escHtml(l['Status'] || '—') + '</span>' +
+              '</div>';
+          }).join('');
+        })
+        .withFailureHandler(function () { el.innerHTML = '<div class="text-xs text-red-400 py-2 text-center">Gagal memuat log.</div>'; })
+        .getLogWA(APP.token, 20);
+    }
+    function doExportCSV(tipe) {
+      var btnId = 'btn-csv-' + tipe;
+      var btn = document.getElementById(btnId);
+      if (btn && btn.disabled) return;
+      var ori = btn ? btn.innerHTML : '';
+      setLoading(btnId, true, 'Menyiapkan…', ori);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading(btnId, false, '', ori);
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          if (!res.data || !res.data.length) { showToast('Tidak ada data untuk diekspor.', 'warning'); return; }
+          var wb = XLSX.utils.book_new();
+          var ws = XLSX.utils.aoa_to_sheet(res.data);
+          XLSX.utils.book_append_sheet(wb, ws, res.sheetName || 'Data');
+          XLSX.writeFile(wb, res.filename || (tipe + '.xlsx'));
+          showToast(' Export ' + tipe + ' berhasil (' + (res.rows || 0) + ' baris).', 'success');
+        })
+        .withFailureHandler(function (e) { setLoading(btnId, false, '', ori); showToast('Gagal export: ' + e.message, 'error'); })
+        .exportCSV(APP.token, tipe);
+    }
+    function _salinKeClipboard(text, pesan) {
+      text = String(text || '');
+      if (!text) { showToast('Tidak ada teks untuk disalin.', 'warning'); return; }
+      var done = function () { showToast(pesan || 'Disalin ke clipboard.', 'success', 2000); };
+      var fallback = function () {
+        var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) { } document.body.removeChild(ta);
+        done();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+    }
+    function simpanEmailEksekutif() {
+      // BUG FIX #5 (lanjutan): ganti optional chaining (?.) ke ES5 pattern
+      var elEks = document.getElementById('laporan-eks-email');
+      var email = (elEks ? elEks.value : '').trim();
+      if (!email) { showToast('Email tidak boleh kosong.', 'warning'); return; }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.success) showToast('Email laporan eksekutif disimpan.', 'success');
+          else showToast(res.message, 'error');
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .updatePengaturanBatch(APP.token, { laporan_eksekutif_email: email });
+    }
+    function kirimLaporanSekarang() {
+      Swal.fire({
+        title: 'Kirim Laporan Sekarang?',
+        text: 'Laporan eksekutif bulan lalu akan dikirim ke email yang sudah dikonfigurasi.',
+        icon: 'question', showCancelButton: true, confirmButtonText: 'Kirim', cancelButtonText: 'Batal', confirmButtonColor: '#d97706'
+      }).then(function (r) {
+        if (!r.isConfirmed) return;
+        setLoading('btn-kirim-laporan-eks', true, 'Mengirim…', '<i class="fas fa-paper-plane"></i>Kirim Sekarang');
+        google.script.run
+          .withSuccessHandler(function () { setLoading('btn-kirim-laporan-eks', false, '', '<i class="fas fa-paper-plane"></i>Kirim Sekarang'); showToast(' Laporan eksekutif berhasil dikirim!', 'success', 5000); })
+          .withFailureHandler(function (e) { setLoading('btn-kirim-laporan-eks', false, '', '<i class="fas fa-paper-plane"></i>Kirim Sekarang'); showToast('Gagal: ' + e.message, 'error'); })
+          .kirimLaporanEksekutif();
+      });
+    }
+    function generateApiKey() {
+      var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      var key = '';
+      for (var i = 0; i < 32; i++) key += chars.charAt(Math.floor(Math.random() * chars.length));
+      var el = document.getElementById('api-key-input'); if (el) el.value = key;
+      updateApiUrlExample();
+    }
+    function simpanApiKey() {
+      // BUG FIX #5 (lanjutan): ganti optional chaining (?.) ke ES5 pattern
+      var elKey = document.getElementById('api-key-input');
+      var key = (elKey ? elKey.value : '').trim();
+      if (!key) { showToast('API key tidak boleh kosong.', 'warning'); return; }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res.success) showToast('API key berhasil disimpan.', 'success');
+          else showToast(res.message, 'error');
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .updatePengaturanBatch(APP.token, { api_key_publik: key });
+      updateApiUrlExample();
+    }
+    function updateApiUrlExample() {
+      var el = document.getElementById('api-url-example');
+      // BUG FIX #5 (lanjutan): ganti optional chaining (?.) ke ES5 pattern
+      var elKey = document.getElementById('api-key-input');
+      var key = (elKey ? elKey.value : '') || 'API_KEY';
+      if (el) el.textContent = '[URL Aplikasi]?api=true&key=' + key + '&resource=produk';
+    }
+    var _origInitDashboard = initDashboard;
+    initDashboard = function () {
+      _origInitDashboard();
+      initAnalTahun();
+    };
+    function openModalTentangSimpanan() {
+      var rasio = Number(APP._simpananRasioPoin) || (APP._poinInfo && APP._poinInfo.rasio) || 10000;
+      var rasioStr = formatRp(rasio);
+      var setengahStr = formatRp(Math.round(rasio / 2));
+      var br = _bracketsTarik();
+      var persenFmt = function (p) { return (Number(p)).toString().replace('.', ',') + '%'; };
+      var tiers = br.map(function (b, i) {
+        var range;
+        if (b.maks === null || b.maks === undefined || b.maks === '') {
+          var prev = (i > 0) ? Number(br[i - 1].maks) : 0;
+          range = 'Lebih dari ' + formatRp(prev);
+        } else if (i === 0) {
+          range = 's/d ' + formatRp(Number(b.maks));
+        } else {
+          range = formatRp(Number(br[i - 1].maks) + 1) + ' – ' + formatRp(Number(b.maks));
+        }
+        return { range: range, tarif: persenFmt(b.persen) };
+      });
+      var tierRows = tiers.map(function (t, i) {
+        return '<tr data-tier="' + i + '" class="border-b border-gray-100 last:border-0">' +
+          '<td class="py-1.5 pr-2 text-gray-600">' + t.range + '</td>' +
+          '<td class="py-1.5 pl-2 text-right font-bold text-amber-600">' + t.tarif + '</td></tr>';
+      }).join('');
+      Swal.fire({
+        html:
+          '<div class="vcm-hero" style="background:linear-gradient(135deg,#0f766e,#047857)">' +
+          '<div class="vcm-hero-icon"><i class="fas fa-piggy-bank"></i></div>' +
+          '<div class="vcm-hero-text">' +
+          '<h3>Tentang Simpanan</h3>' +
+          '<p>Pahami jenis simpanan, manfaat, dan biaya penarikannya.</p>' +
+          '</div>' +
+          '</div>' +
+          '<div class="vcm-form" style="padding:0 20px 20px">' +
+          '<div class="vcm-section" style="padding-top:16px">' +
+          '<div class="vcm-section-label"><i class="fas fa-layer-group"></i>Jenis Simpanan</div>' +
+          '<div class="space-y-2.5">' +
+          '<div class="flex items-start gap-3 p-3 bg-blue-50 rounded-xl border border-blue-100">' +
+          '<div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0"><i class="fas fa-shield-alt text-blue-600 text-sm"></i></div>' +
+          '<div><p class="text-sm font-bold text-gray-800">Simpanan Pokok</p><p class="text-xs text-gray-500 mt-0.5">Dibayar <b>sekali</b> saat menjadi anggota sebagai tanda keanggotaan. <b>Tidak dapat ditarik</b> selama masih menjadi anggota koperasi.</p></div>' +
+          '</div>' +
+          '<div class="flex items-start gap-3 p-3 bg-green-50 rounded-xl border border-green-100">' +
+          '<div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0"><i class="fas fa-calendar-check text-green-600 text-sm"></i></div>' +
+          '<div><p class="text-sm font-bold text-gray-800">Simpanan Wajib</p><p class="text-xs text-gray-500 mt-0.5">Setoran rutin sesuai ketentuan koperasi. <b>Tidak dapat ditarik</b> selama masih menjadi anggota, dan menjadi bagian dari modal bersama.</p></div>' +
+          '</div>' +
+          '<div class="flex items-start gap-3 p-3 bg-amber-50 rounded-xl border border-amber-100">' +
+          '<div class="w-8 h-8 bg-amber-100 rounded-lg flex items-center justify-center flex-shrink-0"><i class="fas fa-piggy-bank text-amber-600 text-sm"></i></div>' +
+          '<div><p class="text-sm font-bold text-gray-800">Simpanan Sukarela</p><p class="text-xs text-gray-500 mt-0.5">Setoran bebas kapan saja dan <b>dapat ditarik kapan saja</b>. Setiap setoran sukarela juga menghasilkan <b>poin loyalitas</b>: <b>1 poin dasar untuk setiap ' + rasioStr + '</b> (setoran di bawah kelipatan tetap dapat poin pecahan, mis. ' + setengahStr + ' = 0,5 poin, dihitung hingga 2 desimal dan dikalikan pengganda level).</p></div>' +
+          '</div>' +
+          '</div>' +
+          '</div>' +
+          '<div class="vcm-section">' +
+          '<div class="vcm-section-label"><i class="fas fa-receipt"></i>Biaya Penarikan Sukarela</div>' +
+          '<p class="text-xs text-gray-500 mb-2.5">Penarikan simpanan sukarela dikenakan biaya yang <b>dinamis berdasarkan nominal</b> dan <b>langsung mengurangi dana yang Anda terima</b>. Biaya <b>dibulatkan ke ribuan terdekat</b> dengan <b>minimal Rp 1.000</b>. Saldo simpanan berkurang sebesar nominal yang ditarik.</p>' +
+          '<div class="bg-gray-50 rounded-xl p-3 border border-gray-100">' +
+          '<table class="w-full text-xs"><thead><tr class="text-gray-400 border-b border-gray-200"><th class="text-left font-semibold pb-1.5">Nominal Penarikan</th><th class="text-right font-semibold pb-1.5">Biaya</th></tr></thead><tbody>' +
+          tierRows +
+          '</tbody></table></div>' +
+          '<div class="mt-3 bg-white rounded-xl p-3 border border-amber-200">' +
+          '<p class="text-xs font-bold text-gray-700 mb-2"><i class="fas fa-calculator text-amber-500 mr-1"></i>Simulasi Biaya Penarikan</p>' +
+          '<input type="number" id="sim-tarik-input" min="1000" step="1000" placeholder="Masukkan nominal (kelipatan Rp 1.000)" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-amber-400" />' +
+          '<div id="sim-tarik-hasil" class="hidden mt-2.5 space-y-1 text-xs">' +
+          '<div class="flex justify-between"><span class="text-gray-500">Nominal ditarik</span><span class="font-semibold text-gray-700" id="sim-r-nominal">Rp 0</span></div>' +
+          '<div class="flex justify-between"><span class="text-gray-500">Biaya (<span id="sim-r-tarif">0%</span>)</span><span class="font-semibold text-red-600" id="sim-r-biaya">- Rp 0</span></div>' +
+          '<div class="flex justify-between border-t border-gray-200 pt-1 mt-1"><span class="text-gray-600 font-semibold">Dana diterima</span><span class="font-extrabold text-green-700" id="sim-r-diterima">Rp 0</span></div>' +
+          '</div>' +
+          '<p id="sim-tarik-info" class="mt-2 text-[11px] text-gray-400">Minimal Rp 1.000 dan harus kelipatan Rp 1.000.</p>' +
+          '</div>' +
+          '</div>' +
+          '<div class="vcm-section">' +
+          '<div class="vcm-section-label"><i class="fas fa-lightbulb"></i>Tips Penting</div>' +
+          '<div class="bg-gray-50 rounded-xl p-3.5 space-y-2 text-xs text-gray-600">' +
+          '<p><i class="fas fa-check-circle text-green-500 mr-1.5"></i>Penarikan hanya berlaku untuk <b>simpanan sukarela</b>; pokok &amp; wajib tidak dapat ditarik.</p>' +
+          '<p><i class="fas fa-check-circle text-green-500 mr-1.5"></i>Nominal penarikan <b>minimal Rp 1.000</b> dan harus <b>kelipatan Rp 1.000</b>.</p>' +
+          '<p><i class="fas fa-check-circle text-green-500 mr-1.5"></i>Semakin besar nominal penarikan, <b>semakin tinggi persentase biayanya</b>.</p>' +
+          '<p><i class="fas fa-check-circle text-green-500 mr-1.5"></i>Tambah simpanan sukarela untuk mengumpulkan <b>poin loyalitas</b> sekaligus.</p>' +
+          '</div>' +
+          '</div>' +
+          '</div>',
+        showCloseButton: true,
+        showConfirmButton: true,
+        confirmButtonText: 'Mengerti',
+        confirmButtonColor: '#047857',
+        width: 520,
+        customClass: { popup: 'vcm-modal' },
+        didOpen: function () {
+          var inp = document.getElementById('sim-tarik-input');
+          if (!inp) return;
+          inp.addEventListener('input', function () {
+            var v = Number(inp.value) || 0;
+            var hasil = document.getElementById('sim-tarik-hasil');
+            var info = document.getElementById('sim-tarik-info');
+            var tierEls = document.querySelectorAll('tr[data-tier]');
+            tierEls.forEach(function (el) { el.style.background = ''; });
+            if (v < 1000 || v % 1000 !== 0) {
+              if (hasil) hasil.classList.add('hidden');
+              if (info) {
+                info.textContent = v > 0
+                  ? (v < 1000 ? 'Minimal Rp 1.000.' : 'Harus kelipatan Rp 1.000.')
+                  : 'Minimal Rp 1.000 dan harus kelipatan Rp 1.000.';
+                info.className = 'mt-2 text-[11px] ' + (v > 0 ? 'text-red-500' : 'text-gray-400');
+              }
+              return;
+            }
+            var tarif = _tarifTarikSimpanan(v);
+            var biaya = _biayaTarikSimpanan(v);
+            var diterima = v - biaya;
+            var brSim = _bracketsTarik();
+            var idxAktif = -1;
+            for (var bi = 0; bi < brSim.length; bi++) {
+              if (brSim[bi].maks === null || brSim[bi].maks === undefined || brSim[bi].maks === '' || v <= Number(brSim[bi].maks)) { idxAktif = bi; break; }
+            }
+            if (idxAktif === -1) idxAktif = brSim.length - 1;
+            var aktifEl = document.querySelector('tr[data-tier="' + idxAktif + '"]');
+            if (aktifEl) aktifEl.style.background = '#fef3c7';
+            setText('sim-r-nominal', formatRp(v));
+            setText('sim-r-tarif', (tarif * 100).toString().replace('.', ',') + '%');
+            setText('sim-r-biaya', '- ' + formatRp(biaya));
+            setText('sim-r-diterima', formatRp(diterima));
+            if (hasil) hasil.classList.remove('hidden');
+            if (info) { info.textContent = 'Minimal Rp 1.000 dan harus kelipatan Rp 1.000.'; info.className = 'mt-2 text-[11px] text-gray-400'; }
+          });
+        }
+      });
+    }
+    function loadSimpananSaya() {
+      var cardsEl = document.getElementById('simpanan-saya-cards');
+      var skelEl = document.getElementById('simpanan-saya-skeleton');
+      var listEl = document.getElementById('riwayat-simpanan-saya');
+      if (skelEl) skelEl.classList.remove('hidden');
+      if (cardsEl) cardsEl.classList.add('hidden');
+      if (listEl) listEl.innerHTML = '<div class="px-5 py-10 text-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (skelEl) skelEl.classList.add('hidden');
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          var s = res.data.saldo || {};
+          setText('ss-total', formatRp(s.total || 0));
+          setText('ss-pokok', formatRp(s.pokok || 0));
+          setText('ss-wajib', formatRp(s.wajib || 0));
+          setText('ss-sukarela', formatRp(Math.max(0, s.sukarela || 0)));
+          if (cardsEl) cardsEl.classList.remove('hidden');
+          APP._simpananRasioPoin = Number(res.data.rasioPoin) || 10000;
+          if (res.data.brackets) APP._tarikBrackets = res.data.brackets;
+          APP.simpananSayaRiwayat = res.data.riwayat || [];
+          renderRiwayatSimpananSaya();
+        })
+        .withFailureHandler(function (e) {
+          if (skelEl) skelEl.classList.add('hidden');
+          showToast('Gagal memuat simpanan: ' + e.message, 'error');
+        })
+        .getSimpananSaya(APP.token);
+    }
+    function setFilterSimpananSaya(j) {
+      APP._simpananSayaFilter = (APP._simpananSayaFilter === j ? '' : j);
+      renderRiwayatSimpananSaya();
+    }
+    function renderRiwayatSimpananSaya() {
+      var listEl = document.getElementById('riwayat-simpanan-saya');
+      var chipsEl = document.getElementById('simpanan-saya-filter');
+      var riwayat = APP.simpananSayaRiwayat || [];
+      var f = APP._simpananSayaFilter || '';
+      var jenisColor = { Pokok: 'bg-blue-50 text-blue-700', Wajib: 'bg-green-50 text-green-700', Sukarela: 'bg-amber-50 text-amber-700', Tarik_Sukarela: 'bg-red-50 text-red-600' };
+      var jenisIcon = { Pokok: 'fa-shield-alt', Wajib: 'fa-calendar-check', Sukarela: 'fa-piggy-bank', Tarik_Sukarela: 'fa-arrow-down' };
+      var jenisLabel = { Pokok: 'Simpanan Pokok', Wajib: 'Simpanan Wajib', Sukarela: 'Simpanan Sukarela', Tarik_Sukarela: 'Penarikan Sukarela' };
+      if (chipsEl) {
+        if (!riwayat.length) {
+          chipsEl.classList.add('hidden'); chipsEl.classList.remove('flex');
+        } else {
+          chipsEl.classList.remove('hidden'); chipsEl.classList.add('flex');
+          var defs = [
+            { v: '', label: 'Semua', icon: 'fa-list' },
+            { v: 'Pokok', label: 'Pokok', icon: 'fa-shield-alt' },
+            { v: 'Wajib', label: 'Wajib', icon: 'fa-calendar-check' },
+            { v: 'Sukarela', label: 'Sukarela', icon: 'fa-piggy-bank' },
+            { v: 'Tarik_Sukarela', label: 'Tarik', icon: 'fa-arrow-down' }
+          ];
+          var cnt = function (v) { return v ? riwayat.filter(function (r) { return r['Jenis'] === v; }).length : riwayat.length; };
+          chipsEl.innerHTML = defs.map(function (d) {
+            var active = f === d.v;
+            return '<button type="button" onclick="setFilterSimpananSaya(\'' + d.v + '\')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition ' + (active ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200') + '"><i class="fas ' + d.icon + '"></i>' + d.label + ' <span class="' + (active ? 'text-white/80' : 'text-gray-400') + '">' + cnt(d.v) + '</span></button>';
+          }).join('');
+        }
+      }
+      if (!listEl) return;
+      if (!riwayat.length) {
+        listEl.innerHTML = '<div class="px-5 py-10 text-center text-gray-400 text-sm"><i class="fas fa-piggy-bank text-3xl text-gray-200 block mb-2"></i>Belum ada catatan simpanan.</div>';
+        return;
+      }
+      var shown = f ? riwayat.filter(function (r) { return r['Jenis'] === f; }) : riwayat;
+      if (!shown.length) {
+        listEl.innerHTML = '<div class="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada catatan untuk filter ini.</div>';
+        return;
+      }
+      listEl.innerHTML = shown.map(function (r) {
+        var jenis = r['Jenis'] || '';
+        var isTarik = jenis === 'Tarik_Sukarela';
+        return '<div class="flex items-center gap-3 px-5 py-3 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition">' +
+          '<div class="w-9 h-9 rounded-xl ' + (jenisColor[jenis] || 'bg-gray-50 text-gray-500') + ' flex items-center justify-center flex-shrink-0">' +
+          '<i class="fas ' + (jenisIcon[jenis] || 'fa-coins') + ' text-sm"></i></div>' +
+          '<div class="flex-1 min-w-0">' +
+          '<p class="text-sm font-semibold text-gray-800">' + escHtml(jenisLabel[jenis] || jenis) + '</p>' +
+          '<p class="text-xs text-gray-400 mt-0.5 truncate">' + escHtml(r['Keterangan'] || '—') + '</p>' +
+          '<p class="text-xs text-gray-300">' + escHtml(r['Tgl'] || '—') + '</p>' +
+          '</div>' +
+          '<div class="text-right flex-shrink-0">' +
+          '<p class="font-extrabold text-sm ' + (isTarik ? 'text-red-500' : 'text-primary-700') + '">' +
+          (isTarik ? '−' : '+') + formatRp(r['Jumlah'] || 0) + '</p>' +
+          '</div></div>';
+      }).join('');
+    }
+    function loadSimpananAdmin() {
+      var tbody = document.getElementById('tbody-simpanan');
+      if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-10 text-center text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</td></tr>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          APP.simpananAdminAll = res.data || [];
+          if (res.brackets) APP._tarikBrackets = res.brackets;
+          var r = res.ringkasan || {};
+          setText('adm-sp-pokok', formatRp(r.totalPokok || 0));
+          setText('adm-sp-wajib', formatRp(r.totalWajib || 0));
+          setText('adm-sp-sukarela', formatRp(r.totalSukarela || 0));
+          setText('adm-sp-total', formatRp(r.totalKeseluruhan || 0));
+          filterTabelSimpanan();
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .getSimpananAdmin(APP.token);
+    }
+    function filterTabelSimpanan() {
+      var q = (document.getElementById('cari-simpanan').value || '').toLowerCase();
+      var data = APP.simpananAdminAll.filter(function (a) {
+        if (!q) return true;
+        // FIX #7: ganti .includes() dengan .indexOf() !== -1 untuk kompatibilitas browser lama
+        return (a.nama || '').toLowerCase().indexOf(q) !== -1 || (a.id || '').toLowerCase().indexOf(q) !== -1;
+      });
+      var info = document.getElementById('info-simpanan');
+      if (info) info.textContent = data.length + ' anggota ditemukan.';
+      var tbody = document.getElementById('tbody-simpanan');
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-10 text-center text-gray-400 text-sm">Tidak ada data.</td></tr>'; return;
+      }
+      tbody.innerHTML = data.map(function (a) {
+        var isAktif = a.status === 'Aktif';
+        return '<tr class="tbl-row border-b border-gray-50">' +
+          '<td class="px-5 py-3"><p class="font-semibold text-sm text-gray-800">' + escHtml(a.nama) + '</p>' +
+          '<p class="text-xs text-gray-400 mt-0.5">' + escHtml(a.id) + ' · ' + escHtml(a.kelas || '—') + '</p>' +
+          (!isAktif ? '<span class="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">Nonaktif</span>' : '') + '</td>' +
+          '<td class="px-4 py-3 text-right text-sm hidden sm:table-cell">' + formatRp(a.pokok) + '</td>' +
+          '<td class="px-4 py-3 text-right text-sm hidden md:table-cell">' + formatRp(a.wajib) + '</td>' +
+          '<td class="px-4 py-3 text-right text-sm hidden md:table-cell ' + (a.sukarela < 0 ? 'text-red-500' : '') + '">' + formatRp(Math.max(0, a.sukarela)) + '</td>' +
+          '<td class="px-4 py-3 text-right font-bold text-primary-700">' + formatRp(a.total) + '</td>' +
+          '<td class="px-4 py-3"><div class="flex items-center justify-center gap-1.5">' +
+          '<button onclick="openModalSetorSimpanan(\'' + escHtml(a.id) + '\')" class="px-2 py-1.5 text-xs font-bold bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition" title="Setor Simpanan"><i class="fas fa-plus mr-1"></i>Setor</button>' +
+          (a.sukarela > 0 ? '<button onclick="openModalTarikSimpanan(\'' + escHtml(a.id) + '\')" class="px-2 py-1.5 text-xs font-semibold bg-amber-50 text-amber-700 rounded-lg hover:bg-amber-100 transition" title="Tarik Sukarela"><i class="fas fa-arrow-down mr-1"></i>Tarik</button>' : '') +
+          '<button onclick="lihatRiwayatSimpananAnggota(\'' + escHtml(a.id) + '\')" class="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition" title="Riwayat"><i class="fas fa-history text-xs"></i></button>' +
+          '</div></td></tr>';
+      }).join('');
+    }
+    function openModalSetorSimpanan(idAnggota) {
+      var a = (APP.simpananAdminAll || []).find(function (x) { return x.id === idAnggota; }) || {};
+      var namaAnggota = a.nama || idAnggota;
+      var saldoSukarela = Math.max(0, a.sukarela || 0);
+      document.getElementById('setor-id-anggota').value = idAnggota;
+      setText('modal-setor-sub', namaAnggota + ' · Sukarela: ' + formatRp(saldoSukarela));
+      document.querySelectorAll('input[name="setor-jenis"]').forEach(function (r) { r.checked = false; });
+      document.getElementById('setor-jumlah').value = '';
+      document.getElementById('setor-keterangan').value = '';
+      var pokokInput = document.querySelector('input[name="setor-jenis"][value="Pokok"]');
+      var sudahPokok = Number(a.pokok || 0) > 0;
+      if (pokokInput) {
+        pokokInput.disabled = sudahPokok;
+        var lbl = pokokInput.closest('label');
+        if (lbl) {
+          lbl.classList.toggle('opacity-40', sudahPokok);
+          lbl.classList.toggle('cursor-not-allowed', sudahPokok);
+          lbl.classList.toggle('cursor-pointer', !sudahPokok);
+          lbl.title = sudahPokok ? 'Simpanan Pokok sudah pernah dicatat untuk anggota ini' : '';
+        }
+      }
+      var modal = document.getElementById('modal-setor-simpanan');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeModalSetorSimpanan() {
+      var m = document.getElementById('modal-setor-simpanan'); m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function doSetorSimpanan() {
+      var idAnggota = document.getElementById('setor-id-anggota').value;
+      var jenisEl = document.querySelector('input[name="setor-jenis"]:checked');
+      var jumlah = Number(document.getElementById('setor-jumlah').value) || 0;
+      var keterangan = document.getElementById('setor-keterangan').value.trim();
+      if (!jenisEl) { showToast('Pilih jenis simpanan terlebih dahulu.', 'warning'); return; }
+      if (jumlah <= 0) { showToast('Jumlah simpanan harus lebih dari 0.', 'warning'); return; }
+      setLoading('btn-simpan-setor', true, 'Menyimpan…', '<i class="fas fa-save"></i>Simpan');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setLoading('btn-simpan-setor', false, '', '<i class="fas fa-save"></i>Simpan');
+          // FIX #1: cek res.success SEBELUM menutup modal agar admin tidak
+          // kehilangan konteks form jika terjadi error (mis. Pokok sudah dicatat)
+          if (!res.success) { showToast(res.message, 'error', 5000); return; }
+          closeModalSetorSimpanan();
+          showToast(res.message, 'success');
+          loadSimpananAdmin();
+        })
+        .withFailureHandler(function (e) {
+          setLoading('btn-simpan-setor', false, '', '<i class="fas fa-save"></i>Simpan');
+          showToast('Gagal: ' + e.message, 'error');
+        })
+        .setorSimpanan(APP.token, { id_anggota: idAnggota, jenis: jenisEl.value, jumlah: jumlah, keterangan: keterangan });
+    }
+    function openModalTarikSimpanan(idAnggota) {
+      var a = (APP.simpananAdminAll || []).find(function (x) { return x.id === idAnggota; }) || {};
+      var namaAnggota = a.nama || idAnggota;
+      var saldoSukarela = Math.max(0, a.sukarela || 0);
+      document.getElementById('tarik-id-anggota').value = idAnggota;
+      APP._tarikSaldoMax = saldoSukarela;
+      setText('tarik-sub', namaAnggota + ' · Saldo sukarela: ' + formatRp(saldoSukarela));
+      document.getElementById('tarik-jumlah').value = '';
+      document.getElementById('tarik-jumlah').max = saldoSukarela;
+      document.getElementById('tarik-keterangan').value = '';
+      var ring = document.getElementById('tarik-ringkasan'); if (ring) ring.classList.add('hidden');
+      var modal = document.getElementById('modal-tarik-simpanan');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    var _DEFAULT_TARIK_BRACKETS = [
+      { maks: 500000, persen: 2 }, { maks: 1000000, persen: 2.25 }, { maks: 2000000, persen: 2.5 },
+      { maks: 3500000, persen: 3 }, { maks: 5000000, persen: 4.5 }, { maks: 10000000, persen: 5 }, { maks: null, persen: 6.75 }
+    ];
+    function _bracketsTarik() {
+      return (APP._tarikBrackets && APP._tarikBrackets.length) ? APP._tarikBrackets : _DEFAULT_TARIK_BRACKETS;
+    }
+    function _tarifTarikSimpanan(n) {
+      n = Number(n) || 0;
+      var br = _bracketsTarik();
+      for (var i = 0; i < br.length; i++) {
+        if (br[i].maks === null || br[i].maks === undefined || br[i].maks === '' || n <= Number(br[i].maks)) return Number(br[i].persen) / 100;
+      }
+      return Number(br[br.length - 1].persen) / 100;
+    }
+    function _biayaTarikSimpanan(n) {
+      n = Number(n) || 0;
+      return Math.max(1000, Math.round((n * _tarifTarikSimpanan(n)) / 1000) * 1000);
+    }
+    function hitungRingkasanTarik() {
+      var jumlah = Number(document.getElementById('tarik-jumlah').value) || 0;
+      var ring = document.getElementById('tarik-ringkasan');
+      if (!ring) return;
+      if (jumlah < 1000) { ring.classList.add('hidden'); return; }
+      // FIX #9: validasi terhadap saldo langsung saat input agar user tidak
+      // bisa melihat ringkasan "Dana diterima" untuk nilai yang melebihi saldo
+      var maxSaldo = Number(APP._tarikSaldoMax || 0);
+      if (maxSaldo > 0 && jumlah > maxSaldo) {
+        ring.classList.remove('hidden');
+        ring.className = ring.className.replace('bg-amber-50 border-amber-200', 'bg-red-50 border-red-200');
+        ring.innerHTML = '<p class="text-xs font-semibold text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Jumlah melebihi saldo sukarela (' + formatRp(maxSaldo) + ').</p>';
+        return;
+      }
+      ring.className = ring.className.replace('bg-red-50 border-red-200', 'bg-amber-50 border-amber-200');
+      ring.innerHTML =
+        '<div class="flex justify-between"><span class="text-gray-500">Nominal ditarik</span><span class="font-semibold text-gray-700" id="tarik-r-nominal">Rp 0</span></div>' +
+        '<div class="flex justify-between"><span class="text-gray-500">Biaya tarik (<span id="tarik-r-tarif">0%</span>)</span><span class="font-semibold text-red-600" id="tarik-r-biaya">- Rp 0</span></div>' +
+        '<div class="flex justify-between border-t border-amber-200 pt-1 mt-1"><span class="text-gray-600 font-semibold">Dana diterima</span><span class="font-extrabold text-green-700" id="tarik-r-diterima">Rp 0</span></div>';
+      var tarif = _tarifTarikSimpanan(jumlah);
+      var biaya = _biayaTarikSimpanan(jumlah);
+      var diterima = jumlah - biaya;
+      var persenStr = (tarif * 100).toString().replace('.', ',') + '%';
+      setText('tarik-r-nominal', formatRp(jumlah));
+      setText('tarik-r-tarif', persenStr);
+      setText('tarik-r-biaya', '- ' + formatRp(biaya));
+      setText('tarik-r-diterima', formatRp(diterima));
+      ring.classList.remove('hidden');
+    }
+    function isiTarikMaks() {
+      var el = document.getElementById('tarik-jumlah');
+      if (!el) return;
+      // FIX #12: guard jika saldo belum tersedia atau sudah 0 agar tombol tidak mengisi 0
+      var saldoMaks = Number(APP._tarikSaldoMax || 0);
+      if (!saldoMaks || saldoMaks <= 0) { showToast('Saldo sukarela tidak tersedia.', 'warning'); return; }
+      var maks = Math.floor(saldoMaks / 1000) * 1000;
+      if (maks <= 0) { showToast('Saldo sukarela tidak mencukupi untuk penarikan minimal Rp 1.000.', 'warning'); return; }
+      el.value = maks;
+      hitungRingkasanTarik();
+    }
+    function closeModalTarikSimpanan() {
+      var m = document.getElementById('modal-tarik-simpanan'); m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function doTarikSimpanan() {
+      var idAnggota = document.getElementById('tarik-id-anggota').value;
+      var jumlah = Number(document.getElementById('tarik-jumlah').value) || 0;
+      var keterangan = document.getElementById('tarik-keterangan').value.trim();
+      if (jumlah < 1000) { showToast('Nominal penarikan minimal Rp 1.000.', 'warning'); return; }
+      if (jumlah % 1000 !== 0) { showToast('Nominal penarikan harus kelipatan Rp 1.000.', 'warning'); return; }
+      var maxSaldo = Number(APP._tarikSaldoMax || 0);
+      if (maxSaldo > 0 && jumlah > maxSaldo) { showToast('Jumlah penarikan melebihi saldo sukarela (' + formatRp(maxSaldo) + ').', 'warning'); return; }
+      var tarif = _tarifTarikSimpanan(jumlah);
+      var biaya = _biayaTarikSimpanan(jumlah);
+      var diterima = jumlah - biaya;
+      var persenStr = (tarif * 100).toString().replace('.', ',') + '%';
+      Swal.fire({
+        icon: 'question',
+        title: 'Konfirmasi Penarikan',
+        html: '<div style="text-align:left;font-size:13px;line-height:1.7">' +
+          'Nominal ditarik: <b>' + formatRp(jumlah) + '</b><br>' +
+          'Biaya tarik (' + persenStr + '): <b style="color:#dc2626">- ' + formatRp(biaya) + '</b><br>' +
+          'Dana diterima anggota: <b style="color:#047857">' + formatRp(diterima) + '</b>' +
+          '</div>',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Proses Penarikan',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#d97706'
+      }).then(function (r) {
+        if (!r.isConfirmed) return;
+        setLoading('btn-konfirmasi-tarik', true, 'Memproses…', '<i class="fas fa-arrow-down"></i>Tarik');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            setLoading('btn-konfirmasi-tarik', false, '', '<i class="fas fa-arrow-down"></i>Tarik');
+            // FIX #2: cek res.success SEBELUM menutup modal agar admin tidak
+            // kehilangan konteks jika backend mengembalikan error
+            if (!res.success) { showToast(res.message, 'error', 5000); return; }
+            closeModalTarikSimpanan();
+            showToast(res.message, 'success', 6000);
+            loadSimpananAdmin();
+          })
+          .withFailureHandler(function (e) {
+            setLoading('btn-konfirmasi-tarik', false, '', '<i class="fas fa-arrow-down"></i>Tarik');
+            showToast('Gagal: ' + e.message, 'error');
+          })
+          .tarikSimpanan(APP.token, idAnggota, jumlah, keterangan);
+      });
+    }
+    function lihatRiwayatSimpananAnggota(idAnggota) {
+      var a = (APP.simpananAdminAll || []).find(function (x) { return x.id === idAnggota; }) || {};
+      setText('riwayat-simp-nama', a.nama || idAnggota);
+      var listEl = document.getElementById('list-riwayat-simpanan');
+      listEl.innerHTML = '<div class="text-center py-8 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</div>';
+      var modal = document.getElementById('modal-riwayat-simpanan');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { listEl.innerHTML = '<p class="text-red-400 text-xs text-center py-4">' + escHtml(res.message) + '</p>'; return; }
+          var rows = res.data || [];
+          if (!rows.length) { listEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-8">Belum ada catatan simpanan untuk anggota ini.</p>'; return; }
+          var jenisColor = { Pokok: 'text-blue-600', Wajib: 'text-green-600', Sukarela: 'text-amber-600', Tarik_Sukarela: 'text-red-500' };
+          var jenisLabel = { Pokok: 'Pokok', Wajib: 'Wajib', Sukarela: 'Sukarela', Tarik_Sukarela: 'Tarik' };
+          listEl.innerHTML = rows.map(function (r) {
+            var isTarik = r['Jenis'] === 'Tarik_Sukarela';
+            return '<div class="flex items-center justify-between py-3 border-b border-gray-50 last:border-0 gap-2">' +
+              '<div class="flex-1 min-w-0">' +
+              '<div class="flex items-center gap-1.5 mb-0.5">' +
+              '<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-gray-100 ' + (jenisColor[r['Jenis']] || 'text-gray-600') + '">' + escHtml(jenisLabel[r['Jenis']] || r['Jenis']) + '</span>' +
+              '<span class="text-xs text-gray-400">' + escHtml(r['Tgl'] || '—') + '</span>' +
+              '</div>' +
+              '<p class="text-xs text-gray-500 truncate">' + escHtml(r['Keterangan'] || '—') + '</p>' +
+              '<p class="text-xs text-gray-300">Oleh: ' + escHtml(r['Oleh'] || '—') + '</p>' +
+              '</div>' +
+              '<p class="font-bold text-sm flex-shrink-0 ' + (isTarik ? 'text-red-500' : 'text-primary-700') + '">' + (isTarik ? '−' : '+') + formatRp(r['Jumlah'] || 0) + '</p>' +
+              '</div>';
+          }).join('');
+        })
+        .withFailureHandler(function (e) { listEl.innerHTML = '<p class="text-red-400 text-xs text-center py-4">Gagal memuat riwayat.</p>'; })
+        .getRiwayatSimpanan(APP.token, idAnggota);
+    }
+    function closeModalRiwayatSimpanan() {
+      var m = document.getElementById('modal-riwayat-simpanan'); m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      ['modal-setor-simpanan', 'modal-tarik-simpanan', 'modal-riwayat-simpanan'].forEach(function (mid) {
+        var m = document.getElementById(mid);
+        if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      });
+    });
+    function openKartuAnggota() {
+      // BUG FIX #7: guard APP.token agar getDataKartuAnggota tidak dipanggil dengan
+      // token null — modal akan terbuka tapi data tidak pernah terisi tanpa guard ini.
+      if (!APP.token) { showToast('Sesi tidak aktif. Silakan login ulang.', 'error'); return; }
+      var modal = document.getElementById('modal-kartu-anggota');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          renderKartuAnggota(res.data);
+        })
+        .withFailureHandler(function (e) { showToast('Gagal memuat kartu: ' + e.message, 'error'); })
+        .getDataKartuAnggota(APP.token);
+    }
+    function renderKartuAnggota(data) {
+      var p = data.profil || {};
+      var pg = data.pengaturan || {};
+      var namaKop = pg['nama_koperasi'] || 'Koperasi Madrasah Nurul Falah';
+      setText('kartu-nama-koperasi', namaKop);
+      setText('kartu-nama', p['Nama_Lengkap'] || '—');
+      var roleKelas = [p['Role'] || '', p['Kelas_Jabatan'] || ''].filter(Boolean).join(' · ');
+      setText('kartu-role-kelas', roleKelas || '—');
+      setText('kartu-id', p['ID_Anggota'] || '—');
+      var sejak = p['Tgl_Daftar'] ? 'Anggota sejak ' + p['Tgl_Daftar'] : 'Anggota Koperasi';
+      setText('kartu-sejak', sejak);
+      setAvatarEl('kartu-avatar-wrap', p['Nama_Lengkap'], p['Foto_Profil_Data'] || p['Foto_Profil'] || '', 'text-white font-extrabold text-xl');
+      // Terapkan logo koperasi ke kartu
+      if (typeof applyLogoKoperasi === 'function') {
+        applyLogoKoperasi(pg['foto_koperasi'] || '');
+      }
+      // BUG FIX #8: qrData sebelumnya menyertakan nama_lengkap dan nama_koperasi penuh
+      // dalam JSON yang di-encode, sehingga URL QR bisa sangat panjang (melebihi batas
+      // qrserver.com ~2900 karakter) dan QR tidak bisa dibuat. Sederhanakan payload QR
+      // hanya menjadi ID anggota yang unik dan ringkas — informasi lain bisa diverifikasi
+      // dari database dengan ID tersebut.
+      var idAnggota = String(p['ID_Anggota'] || '').trim();
+      var qrPayload = idAnggota || 'KOPERASI';
+      var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' +
+        encodeURIComponent(qrPayload) + '&color=047857&bgcolor=ffffff&margin=0';
+      var qrImg = document.getElementById('kartu-qr-img');
+      if (qrImg) qrImg.src = qrUrl;
+    }
+    function closeModalKartuAnggota() {
+      var m = document.getElementById('modal-kartu-anggota'); m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function downloadKartuAnggota() {
+      var kartuEl = document.getElementById('kartu-anggota-el');
+      if (!kartuEl) { showToast('Kartu tidak ditemukan.', 'error'); return; }
+      var btn = document.getElementById('btn-download-kartu');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Memproses...'; }
+
+      var logoImg   = kartuEl.querySelector('img.logo-kop-img');
+      var qrImg     = document.getElementById('kartu-qr-img');
+      var avatarImg = kartuEl.querySelector('#kartu-avatar-wrap img');
+
+      var origLogoSrc   = logoImg   ? logoImg.src   : null;
+      var origQrSrc     = qrImg     ? qrImg.src     : null;
+      var origAvatarSrc = avatarImg ? avatarImg.src : null;
+
+      function _restore() {
+        if (logoImg)   { logoImg.src = origLogoSrc || ''; }
+        if (qrImg)     { qrImg.src   = origQrSrc   || ''; }
+        if (avatarImg) {
+          avatarImg.src = origAvatarSrc || '';
+          avatarImg.style.objectFit = '';
+          avatarImg.style.width     = '';
+          avatarImg.style.height    = '';
+        }
+      }
+
+      // Crop base64 ke lingkaran menggunakan Canvas API
+      function _circleB64(b64, size, callback) {
+        var img = new Image();
+        img.onload = function () {
+          var cv = document.createElement('canvas');
+          cv.width = size; cv.height = size;
+          var ctx = cv.getContext('2d');
+          ctx.beginPath(); ctx.arc(size/2, size/2, size/2, 0, Math.PI*2); ctx.clip();
+          var s = Math.max(size/img.width, size/img.height);
+          var dx = (size - img.width*s)/2;
+          var dy = (size - img.height*s)/2;
+          ctx.drawImage(img, dx, dy, img.width*s, img.height*s);
+          callback(cv.toDataURL('image/png'));
+        };
+        img.onerror = function () { callback(b64); };
+        img.src = b64;
+      }
+
+      function _doRender() {
+        setTimeout(function () {
+          html2canvas(kartuEl, {
+            scale: 3, useCORS: true, allowTaint: true,
+            backgroundColor: null,
+            width: kartuEl.offsetWidth, height: kartuEl.offsetHeight,
+            logging: false, imageTimeout: 0
+          }).then(function (canvas) {
+            _restore();
+            var link = document.createElement('a');
+            var nama = (document.getElementById('kartu-nama').textContent || 'Kartu_Anggota')
+              .replace(/[^a-zA-Z0-9 ]/g, '').replace(/\s+/g, '_');
+            link.download = 'Kartu_Anggota_' + nama + '.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('Kartu anggota berhasil diunduh!', 'success');
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-download"></i>Unduh PNG'; }
+          }).catch(function (err) {
+            _restore();
+            showToast('Gagal mengunduh kartu: ' + err.message, 'error');
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-download"></i>Unduh PNG'; }
+          });
+        }, 100);
+      }
+
+      // Kumpulkan URL yang perlu dikonversi via GAS server (bypass CORS)
+      var tasks = [];
+      if (logoImg && origLogoSrc && origLogoSrc.indexOf('data:') !== 0)
+        tasks.push({ key: 'logo',   url: origLogoSrc });
+      if (qrImg && origQrSrc && origQrSrc.indexOf('data:') !== 0)
+        tasks.push({ key: 'qr',     url: origQrSrc });
+      if (avatarImg && origAvatarSrc && origAvatarSrc.indexOf('data:') !== 0)
+        tasks.push({ key: 'avatar', url: origAvatarSrc });
+
+      if (!tasks.length) { _doRender(); return; }
+
+      var results = {};
+      var done = 0;
+      tasks.forEach(function (task) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (res && res.success && res.data) results[task.key] = res.data;
+            done++;
+            if (done === tasks.length) _applyAndRender();
+          })
+          .withFailureHandler(function () {
+            done++;
+            if (done === tasks.length) _applyAndRender();
+          })
+          .getImageAsBase64(APP.token, task.url);
+      });
+
+      function _applyAndRender() {
+        // Terapkan hasil konversi ke elemen DOM
+        if (results.logo && logoImg)   logoImg.src = results.logo;
+        if (results.qr   && qrImg)     qrImg.src   = results.qr;
+        if (results.avatar && avatarImg) {
+          _circleB64(results.avatar, 200, function (circled) {
+            avatarImg.src = circled;
+            avatarImg.style.objectFit = 'cover';
+            avatarImg.style.width     = '100%';
+            avatarImg.style.height    = '100%';
+            avatarImg.style.objectPosition = 'center';
+            _doRender();
+          });
+          return;
+        }
+        _doRender();
+      }
+    }
+    function doGeneratePerjanjian(idCicilan, btnId) {
+      Swal.fire({ title: 'Generate Perjanjian?', html: 'Dokumen perjanjian cicilan <strong>' + escHtml(idCicilan) + '</strong> akan dibuat di Google Docs.<br>Proses ini mungkin membutuhkan beberapa detik.', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Buat Dokumen', cancelButtonText: 'Batal', confirmButtonColor: '#047857' })
+        .then(function (r) {
+          if (!r.isConfirmed) return;
+          var btn = btnId ? document.getElementById(btnId) : null;
+          if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Membuat...'; }
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (!res.success) {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-file-contract mr-1"></i>Generate Perjanjian'; }
+                showToast(res.message, 'error', 6000); return;
+              }
+              showToast('Dokumen perjanjian berhasil dibuat!', 'success', 5000);
+              if (btn) {
+                btn.disabled = true;
+                btn.classList.remove('bg-gray-50', 'hover:bg-gray-100', 'text-gray-700', 'border-gray-200');
+                btn.classList.add('bg-green-50', 'text-green-600', 'border-green-200', 'cursor-not-allowed', 'opacity-75');
+                btn.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Sudah Digenerate';
+                btn.onclick = null;
+              }
+              loadAllCicilan();
+              Swal.fire({ title: '📄 Dokumen Siap!', html: 'Perjanjian cicilan <strong>' + escHtml(idCicilan) + '</strong> berhasil dibuat.<br><br><a href="' + escHtml(res.url) + '" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-700 text-white rounded-lg font-semibold text-sm hover:bg-primary-800 transition no-underline"><i class="fas fa-external-link-alt"></i> Buka Dokumen</a>', icon: 'success', confirmButtonColor: '#047857' });
+            })
+            .withFailureHandler(function (e) {
+              if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-file-contract mr-1"></i>Generate Perjanjian'; }
+              showToast('Gagal: ' + e.message, 'error', 6000);
+            })
+            .generatePerjanjianCicilan(APP.token, idCicilan);
+        });
+    }
+    function lihatDokumenPerjanjian(idCicilan) {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res.success) { showToast(res.message, 'error'); return; }
+          if (!res.url) { showToast('Dokumen belum dibuat. Gunakan tombol "Generate Perjanjian".', 'warning', 5000); return; }
+          window.open(res.url, '_blank');
+        })
+        .withFailureHandler(function (e) { showToast('Gagal: ' + e.message, 'error'); })
+        .getPerjanjianCicilan(APP.token, idCicilan);
+    }
+    var _origLihatAngsuran = lihatAngsuran;
+    lihatAngsuran = function (idCicilan) {
+      _origLihatAngsuran(idCicilan);
+      if (APP.user && APP.user.role === 'Admin') {
+        setTimeout(function () {
+          var modal = document.getElementById('modal-angsuran');
+          if (!modal) return;
+          var existingWrap = document.getElementById('wrap-perjanjian-ang');
+          if (existingWrap) existingWrap.remove();
+          var container = modal.querySelector('.bg-white');
+          if (!container) return;
+          var btnWrap = document.createElement('div');
+          btnWrap.id = 'wrap-perjanjian-ang';
+          btnWrap.className = 'px-4 pb-4 pt-2 border-t border-gray-100 flex gap-2 flex-shrink-0';
+          btnWrap.innerHTML =
+            '<button id="btn-generate-perjanjian-ang" data-cicilan="' + escHtml(idCicilan) + '" onclick="doGeneratePerjanjian(this.getAttribute(\'data-cicilan\'),\'btn-generate-perjanjian-ang\')" class="flex-1 py-2 text-xs font-semibold bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl border border-gray-200 transition flex items-center justify-center gap-1.5"><i class="fas fa-spinner fa-spin mr-1"></i>Cek...</button>' +
+            '<button data-action="buka-dokumen" data-cicilan="' + escHtml(idCicilan) + '" onclick="lihatDokumenPerjanjian(\'' + escHtml(idCicilan) + '\')" class="flex-1 py-2 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl border border-blue-200 transition flex items-center justify-center gap-1.5"><i class="fas fa-external-link-alt mr-1"></i>Buka Dokumen</button>';
+          container.appendChild(btnWrap);
+          google.script.run
+            .withSuccessHandler(function (res) {
+              var btn = document.getElementById('btn-generate-perjanjian-ang');
+              if (!btn) return;
+              if (res.success && res.url) {
+                btn.disabled = true;
+                btn.classList.remove('bg-gray-50', 'hover:bg-gray-100', 'text-gray-700', 'border-gray-200');
+                btn.classList.add('bg-green-50', 'text-green-600', 'border-green-200', 'cursor-not-allowed', 'opacity-75');
+                btn.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Sudah Digenerate';
+                btn.onclick = null;
+              } else {
+                btn.innerHTML = '<i class="fas fa-file-contract mr-1"></i>Generate Perjanjian';
+              }
+            })
+            .withFailureHandler(function () {
+              var btn = document.getElementById('btn-generate-perjanjian-ang');
+              if (btn) btn.innerHTML = '<i class="fas fa-file-contract mr-1"></i>Generate Perjanjian';
+            })
+            .getPerjanjianCicilan(APP.token, idCicilan);
+        }, 300);
+      }
+    };
+    var origShowSection = showSection;
+    showSection = function (sectionId) {
+      origShowSection(sectionId);
+      if (sectionId === 'section-checkout') renderCheckout();
+    };
+    window.addEventListener('DOMContentLoaded', function () {
+      initDarkMode();
+      initTahun();
+      var navbar = document.getElementById('navbar');
+      if (navbar) {
+        window.addEventListener('scroll', function () {
+          navbar.classList.toggle('nav-scrolled', window.scrollY > 10);
+        });
+      }
+      if (window.__RESET_TOKEN__) {
+        showView('view-reset-password');
+        document.getElementById('loading-overlay').style.display = 'none';
+        return;
+      }
+      var savedToken = null;
+      try { savedToken = localStorage.getItem('kop_token'); } catch (e) { }
+      if (savedToken) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            document.getElementById('loading-overlay').style.display = 'none';
+            if (res.success) {
+              APP.token = savedToken;
+              APP.user = res.user;
+              muatKeranjang_();
+              initDashboard();
+            } else {
+              try { localStorage.removeItem('kop_token'); } catch (e) { }
+              showView('view-landing');
+              loadLandingData();
+            }
+          })
+          .withFailureHandler(function () {
+            document.getElementById('loading-overlay').style.display = 'none';
+            showView('view-landing');
+            loadLandingData();
+          })
+          .validateSession(savedToken);
+      } else {
+        setTimeout(function () {
+          document.getElementById('loading-overlay').style.display = 'none';
+          showView('view-landing');
+          loadLandingData();
+        }, 600);
+      }
+      var origLogin = doLogin;
+      doLogin = function () {
+        var email = (document.getElementById('login-email').value || '').trim();
+        var pw = (document.getElementById('login-password').value || '').trim();
+        if (!email || !pw) { showToast('Email dan password wajib diisi.', 'error'); return; }
+        setLoading('btn-login', true, 'Masuk…', '<i class="fas fa-sign-in-alt"></i> Masuk');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            setLoading('btn-login', false, '', '<i class="fas fa-sign-in-alt"></i> Masuk');
+            if (!res.success) { showToast(res.message, 'error', 5000); return; }
+            APP.token = res.token; APP.user = res.user;
+            // Mulai timer session setelah login berhasil
+            startSessionTimeout();
+            try { localStorage.setItem('kop_token', res.token); } catch (e) { }
+            document.getElementById('login-email').value = '';
+            document.getElementById('login-password').value = '';
+            muatKeranjang_();
+            initDashboard();
+          })
+          .withFailureHandler(function (e) {
+            setLoading('btn-login', false, '', '<i class="fas fa-sign-in-alt"></i> Masuk');
+            showToast('Gagal: ' + e.message, 'error');
+          })
+          .login(email, pw);
+      };
+      var origLogout = doLogout;
+      doLogout = function () {
+        // Hapus timer session sebelum logout
+        if (sessionTimer) clearTimeout(sessionTimer);
+        sessionTimer = null;
+        sessionStartTime = null;
+        
+        Swal.fire({ title: 'Keluar?', text: 'Sesi Anda akan diakhiri.', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Keluar', cancelButtonText: 'Batal', confirmButtonColor: '#047857' })
+          .then(function (r) {
+            if (!r.isConfirmed) return;
+            if (APP.token) google.script.run.logout(APP.token);
+            if (APP.notifInterval) clearInterval(APP.notifInterval);
+            try { localStorage.removeItem('kop_token'); } catch (e) { }
+            try { localStorage.removeItem('kop_keranjang'); } catch (e) { }
+            APP.token = null; APP.user = null; APP.keranjang = []; APP.simpananAdminAll = [];
+            APP_wishlistIds = [];
+            if (APP.chartOmzet) { APP.chartOmzet.destroy(); APP.chartOmzet = null; }
+            if (APP.chartCicilan) { APP.chartCicilan.destroy(); APP.chartCicilan = null; }
+            if (APP.chartKomposisi) { APP.chartKomposisi.destroy(); APP.chartKomposisi = null; }
+            var bn = document.getElementById('bottom-nav'); if (bn) bn.innerHTML = '';
+            var bs = document.getElementById('bottom-nav-spacer'); if (bs) bs.style.display = 'none';
+            showToast('Anda telah berhasil keluar.', 'success');
+            showView('view-login');
+            loadLandingData();
+          });
+      };
+    });
+  </script>

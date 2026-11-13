@@ -1,0 +1,117 @@
+<div id="section-admin-overview" class="db-section hidden section-enter">
+  <button onclick="showView('view-landing');setTimeout(function(){scrollToProduk();},100)"
+    class="md:hidden w-full flex items-center justify-between gap-3 mb-4 px-4 py-3 bg-primary-700 hover:bg-primary-800 active:bg-primary-900 text-white rounded-2xl transition shadow-sm">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
+        <i class="fas fa-store text-sm"></i>
+      </div>
+      <div class="text-left">
+        <p class="text-sm font-bold leading-tight">Lihat Katalog Produk</p>
+        <p class="text-white/70 text-xs mt-0.5">Buka halaman toko koperasi</p>
+      </div>
+    </div>
+    <i class="fas fa-chevron-right text-white/50 text-sm flex-shrink-0"></i>
+  </button>
+  <div id="stok-kritis-alert"
+    class="hidden mb-4 bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0"><i
+          class="fas fa-exclamation-triangle text-red-500"></i></div>
+      <div>
+        <p class="font-bold text-red-700 text-sm">⚠ Stok Kritis!</p>
+        <p class="text-xs text-red-500" id="stok-kritis-desc">Beberapa produk hampir habis.</p>
+      </div>
+    </div>
+    <button onclick="loadSection('section-admin-produk')"
+      class="text-xs font-semibold text-red-600 bg-red-100 hover:bg-red-200 px-3 py-1.5 rounded-lg transition flex-shrink-0">Cek
+      Produk</button>
+  </div>
+  <div id="cicilan-pending-alert"
+    class="hidden mb-4 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 bg-amber-100 rounded-xl flex items-center justify-center flex-shrink-0"><i
+          class="fas fa-clock text-amber-500"></i></div>
+      <div>
+        <p class="font-bold text-amber-700 text-sm" id="cicilan-pending-title">Cicilan Menunggu Review</p>
+        <p class="text-xs text-amber-500">Segera proses pengajuan cicilan anggota.</p>
+      </div>
+    </div>
+    <button onclick="loadSection('section-admin-cicilan')"
+      class="text-xs font-semibold text-amber-600 bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-lg transition flex-shrink-0">Review</button>
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-3">
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-primary-50 rounded-xl flex items-center justify-center"><i
+            class="fas fa-users text-primary-600 text-sm"></i></div><span
+          class="text-xs font-medium text-gray-400">Total</span>
+      </div>
+      <div class="text-2xl font-extrabold text-gray-800" id="st-total-anggota">—</div>
+      <div class="text-xs text-gray-500 mt-0.5">Anggota</div>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-green-50 rounded-xl flex items-center justify-center"><i
+            class="fas fa-user-check text-green-600 text-sm"></i></div><span
+          class="text-xs font-medium text-green-400">Aktif</span>
+      </div>
+      <div class="text-2xl font-extrabold text-gray-800" id="st-aktif">—</div>
+      <div class="text-xs text-gray-500 mt-0.5">Anggota Aktif</div>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-amber-50 rounded-xl flex items-center justify-center"><i
+            class="fas fa-user-clock text-amber-500 text-sm"></i></div><span
+          class="text-xs font-medium text-amber-400">Pending</span>
+      </div>
+      <div class="text-2xl font-extrabold text-gray-800" id="st-pending">—</div>
+      <div class="text-xs text-gray-500 mt-0.5">Menunggu Aktivasi</div>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center"><i
+            class="fas fa-box text-blue-500 text-sm"></i></div><span
+          class="text-xs font-medium text-blue-400">Produk</span>
+      </div>
+      <div class="text-2xl font-extrabold text-gray-800" id="st-total-produk">—</div>
+      <div class="text-xs text-gray-500 mt-0.5">Produk Aktif</div>
+    </div>
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-primary-50 rounded-xl flex items-center justify-center"><i
+            class="fas fa-receipt text-primary-600 text-sm"></i></div><span
+          class="text-xs text-gray-400">Transaksi</span>
+      </div>
+      <div class="text-2xl font-extrabold text-gray-800" id="st-total-trx">—</div>
+      <div class="text-xs text-gray-500">Total Transaksi</div>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-green-50 rounded-xl flex items-center justify-center"><i
+            class="fas fa-check text-green-500 text-sm"></i></div><span
+          class="text-xs text-green-400">Selesai</span>
+      </div>
+      <div class="text-2xl font-extrabold text-gray-800" id="st-trx-selesai">—</div>
+      <div class="text-xs text-gray-500">Trx Selesai</div>
+    </div>
+    <div class="stat-card bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div class="flex items-center justify-between mb-2">
+        <div class="w-9 h-9 bg-emerald-50 rounded-xl flex items-center justify-center"><i
+            class="fas fa-coins text-emerald-600 text-sm"></i></div><span
+          class="text-xs text-emerald-400">Omzet</span>
+      </div>
+      <div class="text-lg font-extrabold text-gray-800 leading-tight" id="st-omzet">—</div>
+      <div class="text-xs text-gray-500 mt-0.5">Total Omzet</div>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-gray-800 text-sm">Anggota Terbaru</h3>
+      <button onclick="loadSection('section-manajemen-anggota')"
+        class="text-xs text-primary-600 hover:underline">Lihat semua</button>
+    </div>
+    <div id="list-anggota-terbaru" class="space-y-2"></div>
+  </div>
+</div>
