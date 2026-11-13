@@ -123,7 +123,8 @@ Aplikasi web koperasi berbasis **Google Apps Script** yang dijalankan di atas **
 ├── 32_Notifikasi.gs               # Notifikasi WhatsApp & email
 ├── 90_Setup.gs                    # Inisialisasi semua sheet & data awal
 ├── 91_Triggers.gs                 # Registrasi time-based triggers
-├── Index.html                     # Kerangka utama SPA
+│
+├── Index.html                     # Kerangka utama SPA (entry HTML)
 ├── styles.html                    # CSS global
 ├── js_core.html                   # JavaScript inti (routing, state, helper)
 ├── js_auth.html                   # JS modul autentikasi
@@ -131,9 +132,35 @@ Aplikasi web koperasi berbasis **Google Apps Script** yang dijalankan di atas **
 ├── js_cicilan_simpanan.html       # JS modul cicilan & simpanan
 ├── js_poin_voucher.html           # JS modul poin & voucher
 ├── js_laporan_analitik_admin.html # JS modul laporan, analitik, & admin
+│
+├── view_landing.html              # Halaman landing / beranda publik
+├── view_login.html                # Halaman login
+├── view_register.html             # Halaman pendaftaran anggota baru
+├── view_register_success.html     # Halaman konfirmasi pendaftaran berhasil
+├── view_lupa_password_otp.html    # Halaman lupa password via OTP
+├── view_reset_password.html       # Halaman reset password
+│
 ├── view_dashboard.html            # View dashboard utama
+├── view_dash_layout.html          # Layout sidebar & navigasi dashboard (partial)
+├── view_dash_modals.html          # Kumpulan modal dialog dashboard (partial)
 ├── view_dash_admin_overview.html  # View overview admin
-└── view_dash_analitik.html        # View analitik
+├── view_dash_member_overview.html # View overview anggota (member)
+├── view_dash_analitik.html        # View analitik lanjutan
+├── view_dash_anggota.html         # View manajemen anggota
+├── view_dash_cicilan.html         # View manajemen cicilan
+├── view_dash_katalog_admin.html   # View katalog produk (admin)
+├── view_dash_keranjang.html       # View keranjang belanja
+├── view_dash_laporan.html         # View laporan keuangan & operasional
+├── view_dash_pengaturan.html      # View pengaturan aplikasi
+├── view_dash_pengumuman.html      # View manajemen pengumuman
+├── view_dash_poin.html            # View sistem poin & loyalitas
+├── view_dash_profil.html          # View profil anggota
+├── view_dash_roles.html           # View manajemen role & permission
+├── view_dash_simpanan.html        # View manajemen simpanan
+├── view_dash_transaksi.html       # View riwayat transaksi
+├── view_dash_voucher.html         # View voucher & program voucher
+├── view_dash_wa_ekspor.html       # View konfigurasi WhatsApp & ekspor data
+└── view_dash_wishlist.html        # View wishlist produk anggota
 ```
 
 ---
